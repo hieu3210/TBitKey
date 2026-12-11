@@ -230,12 +230,16 @@ fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
                 key_down(VK_SHIFT)
             };
             app.hotkey_armed = other_down;
-            app.engine.reset();
+            // Shift is part of typing capitals ("Gias" → "Giá"); only Ctrl/Alt end the word.
+            if !is_shift(vk) {
+                app.engine.reset();
+            }
             return Verdict::Pass;
         }
         if !down && involved {
             if app.hotkey_armed {
                 app.hotkey_armed = false;
+                app.engine.reset();
                 app.toggle();
             }
             return Verdict::Pass;

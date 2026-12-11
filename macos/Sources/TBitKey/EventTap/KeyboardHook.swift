@@ -7,22 +7,37 @@ import CoreGraphics
 /// For each key it asks the engine what to do; when the engine replaces text,
 /// the original key is swallowed and Backspace + Unicode text events are posted.
 /// Events we post carry `marker` in `eventSourceUserData` so we skip them.
+///
+/// The tap runs on its own high-priority thread, so a busy main thread (UI,
+/// app switches) never delays keys or makes macOS disable the tap mid-word.
 final class KeyboardHook {
     private static let marker: Int64 = 0x5442_4B59 // "TBKY"
 
     private let engine: Engine
     private var tap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
+    private var runLoop: CFRunLoop?
     private let source = CGEventSource(stateID: .privateState)
 
-    var hotkey: Hotkey = .ctrlShift
+    // Written on the main thread, read on the tap thread.
+    private let configLock = NSLock()
+    private var _hotkey: Hotkey = .ctrlShift
+    private var _browserFix = false
+    var hotkey: Hotkey {
+        get { configLock.lock(); defer { configLock.unlock() }; return _hotkey }
+        set { configLock.lock(); _hotkey = newValue; configLock.unlock() }
+    }
     /// The frontmost app is a web browser and the address-bar fix is on.
-    var browserFix = false
-    /// Called when the switch hotkey is pressed.
+    var browserFix: Bool {
+        get { configLock.lock(); defer { configLock.unlock() }; return _browserFix }
+        set { configLock.lock(); _browserFix = newValue; configLock.unlock() }
+    }
+    /// Called on the main thread when the switch hotkey is pressed.
     var onToggle: (() -> Void)?
 
     // Modifier-only hotkey state (⌃⇧ / ⌥⇧): fire on release if no key was pressed.
     private var hotkeyArmed = false
+    /// Modifiers seen in the last flagsChanged event (tap thread only).
+    private var lastMods: CGEventFlags = []
 
     init(engine: Engine) {
         self.engine = engine
@@ -41,12 +56,36 @@ final class KeyboardHook {
     @discardableResult
     func start() -> Bool {
         if tap != nil { return true }
+        var ok = false
+        let ready = DispatchSemaphore(value: 0)
+        let thread = Thread { [weak self] in
+            guard let self, let t = self.createTap() else {
+                ready.signal()
+                return
+            }
+            let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
+            CGEvent.tapEnable(tap: t, enable: true)
+            self.tap = t
+            self.runLoop = CFRunLoopGetCurrent()
+            ok = true
+            ready.signal()
+            CFRunLoopRun()
+        }
+        thread.name = "TBitKey.EventTap"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        ready.wait()
+        return ok
+    }
+
+    private func createTap() -> CFMachPort? {
         let mask: CGEventMask =
             (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue) |
             (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) |
             (1 << CGEventType.otherMouseDown.rawValue)
         let me = Unmanaged.passUnretained(self).toOpaque()
-        guard let t = CGEvent.tapCreate(
+        return CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
             eventsOfInterest: mask,
             callback: { proxy, type, event, refcon in
@@ -55,19 +94,14 @@ final class KeyboardHook {
                 return hook.handle(proxy: proxy, type: type, event: event)
             },
             userInfo: me
-        ) else { return false }
-        tap = t
-        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        CGEvent.tapEnable(tap: t, enable: true)
-        return true
+        )
     }
 
     func stop() {
         if let t = tap { CGEvent.tapEnable(tap: t, enable: false) }
-        if let s = runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
+        if let rl = runLoop { CFRunLoopStop(rl) }
         tap = nil
-        runLoopSource = nil
+        runLoop = nil
     }
 
     // MARK: - Event handling
@@ -75,6 +109,11 @@ final class KeyboardHook {
     private func handle(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            // Keys typed while the tap was off never reached the engine, so its
+            // idea of the current word is stale: start over instead of deleting
+            // characters that are not part of the word.
+            engine.reset()
+            hotkeyArmed = false
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             return Unmanaged.passUnretained(event)
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
@@ -98,7 +137,7 @@ final class KeyboardHook {
         let flags = event.flags
 
         if isKeyHotkey(keyCode: keyCode, flags: flags) {
-            onToggle?()
+            toggleOnMain()
             return nil
         }
 
@@ -135,28 +174,33 @@ final class KeyboardHook {
         case .passThrough:
             return Unmanaged.passUnretained(event)
         case let .replace(backspaces, text):
-            var count = backspaces
-            if browserFix, backspaces > 0 {
-                // An inline suggestion may be selected after the caret: typing a
-                // character replaces it, and one more Backspace removes that character.
-                postText("\u{202F}", proxy: proxy)
-                count += 1
-            }
-            for _ in 0..<count { postKey(CGKeyCode(kVK_Delete), proxy: proxy) }
-            postText(text, proxy: proxy)
+            // An inline suggestion may be selected after the caret: typing a
+            // character replaces it, and one more Backspace removes that character.
+            let fix = browserFix && backspaces > 0
+            let count = backspaces + (fix ? 1 : 0)
+            // Stamp the posted events with the swallowed key's time (plus 1 ns each).
+            // When typing fast the next real key is often already queued with a
+            // later time; keeping our events earlier preserves the order for apps
+            // that sort or drop key events by timestamp.
+            var stamp = event.timestamp
+            if fix { postText("\u{202F}", proxy: proxy, stamp: &stamp) }
+            for _ in 0..<count { postKey(CGKeyCode(kVK_Delete), proxy: proxy, stamp: &stamp) }
+            postText(text, proxy: proxy, stamp: &stamp)
             return nil
         }
     }
 
-    private func postKey(_ code: CGKeyCode, proxy: CGEventTapProxy) {
+    private func postKey(_ code: CGKeyCode, proxy: CGEventTapProxy, stamp: inout CGEventTimestamp) {
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
             e.flags = []
+            stamp &+= 1
+            e.timestamp = stamp
             e.tapPostEvent(proxy)
         }
     }
 
-    private func postText(_ text: String, proxy: CGEventTapProxy) {
+    private func postText(_ text: String, proxy: CGEventTapProxy, stamp: inout CGEventTimestamp) {
         let units = Array(text.utf16)
         var i = 0
         while i < units.count {
@@ -168,6 +212,8 @@ final class KeyboardHook {
                 guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
                 e.flags = []
                 e.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+                stamp &+= 1
+                e.timestamp = stamp
                 e.tapPostEvent(proxy)
             }
             i = end
@@ -185,9 +231,19 @@ final class KeyboardHook {
         }
     }
 
+    private func toggleOnMain() {
+        DispatchQueue.main.async { [weak self] in self?.onToggle?() }
+    }
+
     private func handleFlags(_ event: CGEvent) {
-        engine.reset()
         let mods = event.flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
+        // Shift alone is part of typing ("Gias" → "Giá", "DDaauf" → "Đầu"): keep
+        // the word. Pressing ⌘/⌃/⌥ starts a shortcut, so the word ends there.
+        let newlyPressed = mods.subtracting(lastMods)
+        lastMods = mods
+        if !newlyPressed.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty {
+            engine.reset()
+        }
         let target: CGEventFlags
         switch hotkey {
         case .ctrlShift: target = [.maskControl, .maskShift]
@@ -198,7 +254,8 @@ final class KeyboardHook {
             hotkeyArmed = true
         } else if mods.isEmpty, hotkeyArmed {
             hotkeyArmed = false
-            onToggle?()
+            engine.reset()
+            toggleOnMain()
         } else if !target.contains(mods) {
             hotkeyArmed = false
         }
