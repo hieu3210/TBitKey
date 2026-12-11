@@ -3,6 +3,7 @@
 
 mod settings;
 mod tray;
+mod update;
 
 use crate::config::Settings;
 use crate::i18n::Lang;
@@ -390,6 +391,7 @@ pub fn run() {
             }
         });
         tray::add_icon(hwnd);
+        tray::start_update_timers(hwnd);
 
         let kb = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), hinstance, 0);
         let mouse = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), hinstance, 0);

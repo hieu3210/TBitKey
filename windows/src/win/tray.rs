@@ -16,6 +16,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 pub const WM_TBK_TRAY: u32 = WM_APP + 1;
 pub const WM_TBK_REFRESH: u32 = WM_APP + 2;
 pub const WM_TBK_SETTINGS: u32 = WM_APP + 3;
+pub const WM_TBK_UPDATE: u32 = WM_APP + 4;
+const TIMER_UPDATE_FIRST: usize = 1;
+const TIMER_UPDATE: usize = 2;
 const TRAY_ID: u32 = 1;
 
 // Menu command ids.
@@ -35,6 +38,7 @@ const CMD_CLIPBOARD: usize = 60;
 const CMD_OPEN_DIR: usize = 61;
 const CMD_RELOAD: usize = 62;
 const CMD_SETTINGS: usize = 63;
+const CMD_UPDATE: usize = 64;
 const CMD_QUIT: usize = 99;
 
 pub(crate) const METHODS: [(InputMethod, &str); 4] = [
@@ -254,6 +258,10 @@ unsafe fn show_menu(hwnd: HWND) {
             .find(|h| h.0 == s.hotkey)
             .map(|h| h.1)
             .unwrap_or("");
+        if let super::update::Status::Available { version, .. } = super::update::status() {
+            append(menu, CMD_UPDATE, &l.t1("menu.update", &version), false);
+            AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        }
         append(
             menu,
             CMD_TOGGLE,
@@ -371,6 +379,10 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
             PostMessageW(hwnd, WM_TBK_SETTINGS, 0, 0);
             return;
         }
+        CMD_UPDATE => {
+            open_update_page();
+            return;
+        }
         _ => {}
     }
     with_app(|app| {
@@ -477,6 +489,28 @@ unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
     }
 }
 
+/// Opens the release page of an available update in the browser.
+pub(crate) unsafe fn open_update_page() {
+    if let super::update::Status::Available { url, .. } = super::update::status() {
+        ShellExecuteW(
+            null_mut(),
+            wide("open").as_ptr(),
+            wide(&url).as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
+/// First check 10 s after start, then an hourly timer that checks once a day.
+pub unsafe fn start_update_timers(hwnd: HWND) {
+    if crate::update::feed().is_some() {
+        SetTimer(hwnd, TIMER_UPDATE_FIRST, 10_000, None);
+        SetTimer(hwnd, TIMER_UPDATE, 3_600_000, None);
+    }
+}
+
 pub(crate) unsafe fn open_config_dir() {
     let _ = std::fs::create_dir_all(Settings::dir());
     let dir = wide(&Settings::dir().to_string_lossy());
@@ -509,6 +543,19 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_TBK_SETTINGS => {
             super::settings::request_open();
+            0
+        }
+        WM_TIMER if wparam == TIMER_UPDATE_FIRST || wparam == TIMER_UPDATE => {
+            if wparam == TIMER_UPDATE_FIRST {
+                KillTimer(hwnd, TIMER_UPDATE_FIRST);
+            }
+            if with_app(|a| a.settings.check_updates).unwrap_or(false) {
+                super::update::check_if_due(hwnd);
+            }
+            0
+        }
+        WM_TBK_UPDATE => {
+            super::settings::refresh();
             0
         }
         WM_TBK_REFRESH => {

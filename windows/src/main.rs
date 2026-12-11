@@ -5,6 +5,7 @@
 
 mod config;
 mod i18n;
+mod update;
 #[cfg(windows)]
 mod win;
 

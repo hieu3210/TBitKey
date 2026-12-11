@@ -38,6 +38,7 @@ final class Settings: ObservableObject {
         var language = "system"
         var hotkey: Hotkey = .ctrlShift
         var launchAtLogin = false
+        var checkUpdates = true
         var rememberPerApp = true
         var excludedApps: [String] = []
         var appStates: [String: Bool] = [:]
@@ -61,6 +62,7 @@ final class Settings: ObservableObject {
             language = v(.language, d.language)
             hotkey = v(.hotkey, d.hotkey)
             launchAtLogin = v(.launchAtLogin, d.launchAtLogin)
+            checkUpdates = v(.checkUpdates, d.checkUpdates)
             rememberPerApp = v(.rememberPerApp, d.rememberPerApp)
             excludedApps = v(.excludedApps, d.excludedApps)
             appStates = v(.appStates, d.appStates)
@@ -78,6 +80,7 @@ final class Settings: ObservableObject {
     @Published var language = "system" { didSet { changed() } }
     @Published var hotkey: Hotkey = .ctrlShift { didSet { changed() } }
     @Published var rememberPerApp = true { didSet { changed() } }
+    @Published var checkUpdates = true { didSet { changed() } }
     @Published var excludedApps: [String] = [] { didSet { changed() } }
     @Published var macros: [Macro] = [] { didSet { if !loading { saveMacros(); onChange?() } } }
     @Published var launchAtLogin = false {
@@ -123,6 +126,7 @@ final class Settings: ObservableObject {
         language = s.language
         hotkey = s.hotkey
         launchAtLogin = s.launchAtLogin
+        checkUpdates = s.checkUpdates
         rememberPerApp = s.rememberPerApp
         excludedApps = s.excludedApps
         appStates = s.appStates
@@ -142,6 +146,7 @@ final class Settings: ObservableObject {
         s.language = language
         s.hotkey = hotkey
         s.launchAtLogin = launchAtLogin
+        s.checkUpdates = checkUpdates
         s.rememberPerApp = rememberPerApp
         s.excludedApps = excludedApps
         s.appStates = appStates

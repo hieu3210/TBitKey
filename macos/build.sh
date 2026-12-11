@@ -35,10 +35,12 @@ done
 
 # shellcheck disable=SC2086
 lipo -create $BINS -output "$APP/Contents/MacOS/TBitKey"
-sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" Resources/Info.plist > "$APP/Contents/Info.plist"
+# Release builds set TBITKEY_UPDATE_FEED (a GitHub "latest release" API URL); empty = no update check.
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" \
+    -e "s|__UPDATE_FEED__|${TBITKEY_UPDATE_FEED:-}|" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp "$ROOT"/shared/i18n/*.json "$APP/Contents/Resources/i18n/"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
-# Ad-hoc signature for local use. For distribution: Developer ID + notarization.
-codesign --force --deep --sign "${SIGN_IDENTITY:--}" "$APP"
+# Ad-hoc signature for local use; package.sh re-signs with a Developer ID for release.
+codesign --force --sign - "$APP"
 echo "==> $APP ($(du -sh "$APP" | cut -f1))"

@@ -1,0 +1,52 @@
+<!--
+  TBitKey per-user MSI (WiX Toolset v5). No admin rights needed: installs to
+  %LOCALAPPDATA%\Programs\TBitKey with a Start menu shortcut.
+
+    wix extension add -g WixToolset.Util.wixext/5.0.2
+    wix build windows\installer\TBitKey.wxs -arch x64 -ext WixToolset.Util.wixext ^
+        -d Version=0.1.0 -d ExePath=target\x86_64-pc-windows-msvc\release\TBitKey.exe ^
+        -o target\TBitKey-0.1.0-x64.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="TBitKey"
+           Manufacturer="TBitKey contributors"
+           Version="$(var.Version)"
+           UpgradeCode="53749548-FBD9-4FB1-89F8-F84ACB3D72CD"
+           Scope="perUser"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of TBitKey is already installed. / Máy đã có phiên bản TBitKey mới hơn." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="TBitKey.ico" SourceFile="$(sys.SOURCEFILEDIR)..\res\TBitKey.ico" />
+    <Property Id="ARPPRODUCTICON" Value="TBitKey.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://www.gnu.org/licenses/gpl-3.0.html" />
+
+    <!-- Per-user packages resolve this to %LOCALAPPDATA%\Programs. -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="TBitKey" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="TBitKey">
+      <Component Id="App" Directory="INSTALLFOLDER">
+        <File Id="TBitKeyExe" Source="$(var.ExePath)" Name="TBitKey.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenu" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenuShortcut" Name="TBitKey" Description="Vietnamese input method / Bộ gõ tiếng Việt"
+                  Target="[INSTALLFOLDER]TBitKey.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\TBitKey" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- Ask a running TBitKey to quit (its tray window handles WM_CLOSE) before files are replaced. -->
+    <util:CloseApplication Id="CloseTBitKey" Target="TBitKey.exe" CloseMessage="yes" RebootPrompt="no" />
+
+    <!-- Start the app after an interactive install or upgrade. -->
+    <CustomAction Id="LaunchTBitKey" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]TBitKey.exe&quot;"
+                  Execute="immediate" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchTBitKey" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

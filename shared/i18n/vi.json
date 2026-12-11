@@ -83,5 +83,14 @@
   "typing.browser_fix": "Sửa lỗi gợi ý trên thanh địa chỉ trình duyệt",
   "typing.browser_fix.help": "Tránh mất chữ khi trình duyệt tự gợi ý địa chỉ trong lúc gõ dấu.",
   "settings.window_hint": "Thay đổi được áp dụng ngay.",
-  "about.engine_windows": "Lõi Rust · Giao diện Slint"
+  "about.engine_windows": "Lõi Rust · Giao diện Slint",
+  "update.auto": "Tự động kiểm tra bản mới",
+  "update.check": "Kiểm tra cập nhật",
+  "update.checking": "Đang kiểm tra…",
+  "update.available": "Đã có phiên bản %@",
+  "update.latest": "Bạn đang dùng bản mới nhất.",
+  "update.failed": "Không kiểm tra được cập nhật.",
+  "update.download": "Tải về",
+  "update.unavailable": "Bản dựng này không có kênh cập nhật.",
+  "menu.update": "Tải bản mới %@…"
 }

@@ -15,6 +15,7 @@
     "macroEnabled": { "type": "boolean", "default": true },
     "language": { "enum": ["system", "vi", "en"], "default": "system" },
     "hotkey": { "enum": ["ctrl+shift", "alt+shift", "ctrl+space", "alt+z"], "default": "ctrl+shift" },
+    "checkUpdates": { "type": "boolean", "default": true, "description": "Look for a newer release on launch and once a day (release builds only)." },
     "launchAtLogin": { "type": "boolean", "default": false },
     "rememberPerApp": { "type": "boolean", "default": true },
     "excludedApps": { "type": "array", "items": { "type": "string" }, "description": "Bundle ids (macOS) or exe names (Windows) that always use English." },

@@ -11,6 +11,10 @@ struct MenuView: View {
             Button("⚠︎ " + l10n.t("permission.title")) { openSettings() }
             Divider()
         }
+        if case let .available(version, url) = app.updater.status {
+            Button("⬆︎ " + l10n.t("menu.update", version)) { NSWorkspace.shared.open(url) }
+            Divider()
+        }
         Button {
             app.toggle()
         } label: {

@@ -83,5 +83,14 @@
   "typing.browser_fix": "Fix address-bar suggestions in browsers",
   "typing.browser_fix.help": "Prevents lost letters when the browser auto-completes while you add accents.",
   "settings.window_hint": "Changes apply immediately.",
-  "about.engine_windows": "Rust core · Slint interface"
+  "about.engine_windows": "Rust core · Slint interface",
+  "update.auto": "Check for new versions automatically",
+  "update.check": "Check for updates",
+  "update.checking": "Checking…",
+  "update.available": "Version %@ is available",
+  "update.latest": "You are on the latest version.",
+  "update.failed": "Could not check for updates.",
+  "update.download": "Download",
+  "update.unavailable": "This build has no update channel.",
+  "menu.update": "Download version %@…"
 }

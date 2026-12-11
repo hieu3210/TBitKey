@@ -9,6 +9,7 @@ final class AppController: ObservableObject {
     let settings = Settings()
     let l10n = L10n.shared
     let engine = Engine()
+    let updater = Updater()
     private(set) lazy var hook = KeyboardHook(engine: engine)
 
     @Published var hasPermission = KeyboardHook.hasPermission
@@ -21,6 +22,8 @@ final class AppController: ObservableObject {
     private init() {
         settings.onChange = { [weak self] in self?.applySettings() }
         hook.onToggle = { [weak self] in self?.toggle() }
+        // Menu and settings observe the controller; forward update status changes.
+        updater.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
         applySettings()
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -33,6 +36,7 @@ final class AppController: ObservableObject {
     }
 
     func start() {
+        updater.schedule { [weak self] in self?.settings.checkUpdates ?? false }
         if KeyboardHook.hasPermission {
             hasPermission = true
             hook.start()

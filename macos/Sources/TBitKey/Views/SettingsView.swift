@@ -312,25 +312,44 @@ struct AppsPage: View {
 }
 
 struct AboutPage: View {
+    @EnvironmentObject var app: AppController
+    @EnvironmentObject var settings: Settings
     @EnvironmentObject var l10n: L10n
 
     var body: some View {
         VStack(spacing: 10) {
             Spacer()
-            Text("V")
-                .font(.system(size: 44, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 84, height: 84)
-                .background(LinearGradient(colors: [.red, .orange], startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("TBitKey").font(.largeTitle.weight(.semibold))
             Text(l10n.t("app.tagline")).foregroundStyle(.secondary)
-            Text(l10n.t("about.version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? Engine.version))
-                .font(.callout)
+            Text(l10n.t("about.version", Updater.currentVersion)).font(.callout)
             Text(l10n.t("about.engine")).font(.caption).foregroundStyle(.secondary)
             Text(l10n.t("about.license")).font(.caption).foregroundStyle(.secondary)
+            Divider().frame(width: 280).padding(.vertical, 6)
+            if Updater.feed == nil {
+                Text(l10n.t("update.unavailable")).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Toggle(l10n.t("update.auto"), isOn: $settings.checkUpdates).toggleStyle(.checkbox)
+                HStack {
+                    Button(l10n.t("update.check")) { app.updater.check() }
+                        .disabled(app.updater.status == .checking)
+                    updateStatus
+                }
+            }
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var updateStatus: some View {
+        switch app.updater.status {
+        case .idle: EmptyView()
+        case .checking: ProgressView().controlSize(.small)
+        case .latest: Text(l10n.t("update.latest")).foregroundStyle(.secondary)
+        case .failed: Text(l10n.t("update.failed")).foregroundStyle(.red)
+        case let .available(version, url):
+            Text(l10n.t("update.available", version))
+            Button(l10n.t("update.download")) { NSWorkspace.shared.open(url) }.buttonStyle(.borderedProminent)
+        }
     }
 }

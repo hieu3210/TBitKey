@@ -6,6 +6,7 @@
     <key>CFBundleDisplayName</key><string>TBitKey</string>
     <key>CFBundleIdentifier</key><string>app.tbitkey.mac</string>
     <key>CFBundleExecutable</key><string>TBitKey</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>__VERSION__</string>
     <key>CFBundleVersion</key><string>__BUILD__</string>
@@ -14,6 +15,7 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>TBKUpdateFeed</key><string>__UPDATE_FEED__</string>
     <key>NSHumanReadableCopyright</key><string>TBitKey · GPL-3.0-or-later</string>
 </dict>
 </plist>

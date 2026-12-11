@@ -127,7 +127,27 @@ fn load(ui: &SettingsWindow) {
         },
     );
     cfg.set_version(l.t1("about.version", env!("CARGO_PKG_VERSION")).into());
+    cfg.set_check_updates(s.check_updates);
+    load_update_status(ui, l);
     update_sample(ui);
+}
+
+fn load_update_status(ui: &SettingsWindow, l: Lang) {
+    use super::update::Status;
+    let cfg = ui.global::<Cfg>();
+    let status = super::update::status();
+    cfg.set_update_supported(crate::update::feed().is_some());
+    cfg.set_update_checking(status == Status::Checking);
+    cfg.set_update_available(matches!(status, Status::Available { .. }));
+    cfg.set_update_status(
+        match status {
+            Status::Idle | Status::Checking => String::new(),
+            Status::Latest => l.t("update.latest"),
+            Status::Failed => l.t("update.failed"),
+            Status::Available { version, .. } => l.t1("update.available", &version),
+        }
+        .into(),
+    );
 }
 
 fn update_sample(ui: &SettingsWindow) {
@@ -183,6 +203,7 @@ fn store(ui: &SettingsWindow) {
         s.macro_enabled = cfg.get_macro_enabled();
         s.remember_per_app = cfg.get_per_app();
         s.launch_at_login = login;
+        s.check_updates = cfg.get_check_updates();
         if s.remember_per_app && !app.current_app.is_empty() {
             app.settings
                 .app_states
@@ -264,6 +285,16 @@ pub fn open() {
         }
     });
     cfg.on_open_folder(|| unsafe { tray::open_config_dir() });
+    let w = ui.as_weak();
+    cfg.on_check_update(move || {
+        if let Some(hwnd) = with_app(|a| a.hwnd) {
+            super::update::check(hwnd);
+        }
+        if let Some(ui) = w.upgrade() {
+            load_update_status(&ui, lang());
+        }
+    });
+    cfg.on_download_update(|| unsafe { tray::open_update_page() });
     let w = ui.as_weak();
     cfg.on_add_app(move |exe| {
         let exe = exe.trim().to_lowercase();
