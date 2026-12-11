@@ -79,7 +79,23 @@ Signing runs only when these repository secrets exist:
 - **macOS:** `MACOS_CERT_P12` (base64), `MACOS_CERT_PASSWORD`, `MACOS_DEVELOPER_ID`; for notarization also `NOTARY_KEY_P8` (base64), `NOTARY_KEY_ID`, `NOTARY_ISSUER`.
 - **Windows:** `WINDOWS_CERT_PFX` (base64), `WINDOWS_CERT_PASSWORD`.
 
-Without them the builds are unsigned, and Gatekeeper and SmartScreen warn on first launch.
+Without them the builds are unsigned (macOS: ad-hoc only), and Gatekeeper and SmartScreen warn on first launch; the release job then adds a warning to the run. [macos/install.sh](../macos/install.sh) installs without the Gatekeeper prompt in the meantime.
+
+### Removing the macOS "could not verify … free of malware" warning
+
+Only a Developer ID signature plus Apple notarization removes it:
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) (paid, yearly).
+2. In *Certificates, Identifiers & Profiles* create a **Developer ID Application** certificate, install it in Keychain Access, then export it with its private key as a `.p12` file.
+3. In *App Store Connect → Users and Access → Integrations → App Store Connect API* create a key with the *Developer* role; download the `.p8` and note the key ID and issuer ID.
+4. Add the repository secrets (*Settings → Secrets and variables → Actions*):
+   - `MACOS_CERT_P12`: `base64 -i cert.p12 | pbcopy`
+   - `MACOS_CERT_PASSWORD`: the `.p12` export password
+   - `MACOS_DEVELOPER_ID`: the identity, for example `Developer ID Application: Your Name (TEAMID)`
+   - `NOTARY_KEY_P8`: `base64 -i AuthKey_XXXX.p8 | pbcopy`; `NOTARY_KEY_ID`; `NOTARY_ISSUER`
+5. Tag a release. `package.sh` signs with the hardened runtime, notarizes the DMG and staples the ticket.
+
+A stable Developer ID signature also keeps the Accessibility permission across updates; with ad-hoc builds macOS treats every update as a new app.
 
 ## Platform notes
 

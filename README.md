@@ -40,10 +40,28 @@ TBitKey là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Gọn nhẹ, 
 
 Tải tệp phù hợp ở trang [Releases](https://github.com/hieu3210/TBitKey/releases).
 
-**macOS 13 Ventura trở lên** (chip Apple và Intel): tệp `TBitKey-…-macOS.dmg`
-1. Mở tệp `.dmg`, kéo **TBitKey** vào thư mục **Applications**.
-2. Mở TBitKey. Nếu macOS báo không mở được vì chưa xác minh nhà phát triển: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, bấm **Vẫn mở**.
-3. Cấp quyền tại **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng**: bật **TBitKey**. Bộ gõ hoạt động ngay, không cần khởi động lại.
+**macOS 13 Ventura trở lên** (chip Apple và Intel)
+
+> [!IMPORTANT]
+> **Về cảnh báo "Apple không thể xác minh TBitKey không chứa phần mềm độc hại":** TBitKey chưa được ký bằng chứng chỉ nhà phát triển trả phí của Apple (Developer ID) và chưa được Apple công chứng (notarize). Vì vậy macOS hiện cảnh báo này với **mọi** ứng dụng tải từ trình duyệt mà chưa công chứng; cảnh báo không có nghĩa TBitKey đã bị phát hiện chứa mã độc. TBitKey là mã nguồn mở, mỗi bản phát hành được GitHub Actions build tự động từ mã nguồn công khai, kèm tệp `SHA256SUMS.txt` để kiểm tra. Chọn một trong hai cách cài dưới đây.
+
+**Cách 1: cài bằng một dòng lệnh (khuyên dùng, không hiện cảnh báo).** Mở **Terminal** và dán:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hieu3210/TBitKey/master/macos/install.sh | sh
+```
+
+Lệnh này tải bản mới nhất từ trang Releases, kiểm tra mã SHA-256, chép **TBitKey** vào **Applications** rồi mở lên. Bạn có thể [đọc nội dung script](macos/install.sh) trước khi chạy. Chạy lại lệnh này bất cứ lúc nào để cập nhật.
+
+**Cách 2: cài từ tệp `.dmg`.** Tải `TBitKey-…-macOS.dmg`, mở ra và kéo **TBitKey** vào **Applications**. Lần mở đầu tiên:
+1. Mở TBitKey. macOS báo *"Apple không thể xác minh…"*: bấm **Xong** (đừng bấm *Chuyển vào Thùng rác*).
+2. Vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, kéo xuống mục **Bảo mật**, bấm **Vẫn mở** cạnh dòng *"TBitKey đã bị chặn…"*, nhập mật khẩu máy, rồi bấm **Mở**. Nút này chỉ hiện trong khoảng một giờ sau lần mở bị chặn; nếu không thấy, hãy mở TBitKey lại một lần.
+3. Từ macOS 15 Sequoia, cách *chuột phải → Mở* không còn bỏ qua được cảnh báo; hãy dùng bước 2. Nếu vẫn không mở được, chạy lệnh sau trong Terminal rồi mở lại:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/TBitKey.app
+   ```
+
+**Sau khi cài:** cấp quyền tại **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng**: bật **TBitKey**. Bộ gõ hoạt động ngay, không cần khởi động lại. Các bản cập nhật sau đó (từ menu TBitKey hoặc bằng lệnh ở Cách 1) không hiện lại cảnh báo trên.
 
 **Windows 10 và 11:** tệp `TBitKey-…-windows-x64.msi`, hoặc `…-arm64.msi` cho máy chạy chip ARM
 1. Mở tệp `.msi`. Không cần quyền Administrator.
@@ -90,7 +108,13 @@ TBitKey is a free, open-source Vietnamese keyboard for macOS and Windows. It liv
 **Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `user`, `test`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; per-app Vietnamese/English memory; Vietnamese and English interface; one-click in-app updates from GitHub (SHA-256 verified); no data collection.
 
 **Install:** download from [Releases](https://github.com/hieu3210/TBitKey/releases).
-- **macOS 13+:** open the `.dmg`, drag TBitKey to Applications, open it (if macOS blocks it, use *System Settings → Privacy & Security → Open Anyway*), then enable TBitKey under *Privacy & Security → Accessibility*.
+- **macOS 13+:** TBitKey is not yet signed with an Apple Developer ID or notarized, so macOS says *"Apple could not verify TBitKey is free of malware"*, as it does for every non-notarized app downloaded in a browser. This is not a malware detection: TBitKey is open source, every release is built by GitHub Actions from the public code and ships with `SHA256SUMS.txt`.
+  - **Recommended:** install from Terminal (no warning; downloads the newest release, verifies SHA-256, copies it to Applications; [read the script](macos/install.sh)):
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/hieu3210/TBitKey/master/macos/install.sh | sh
+    ```
+  - **Or** open the `.dmg` and drag TBitKey to Applications. On first launch press **Done**, then go to *System Settings → Privacy & Security*, click **Open Anyway** next to "TBitKey was blocked", enter your password and click **Open**. (Since macOS 15, right-click → Open no longer bypasses the check.) If that fails, run `xattr -dr com.apple.quarantine /Applications/TBitKey.app`.
+  - Then enable TBitKey under *Privacy & Security → Accessibility*. Later updates (from the TBitKey menu or the command above) do not show the warning again.
 - **Windows 10/11:** run the `.msi` (x64 or ARM64; no admin rights needed), or unzip the portable build.
 
 **Use:** press **Ctrl + Shift** (⌃⇧ on macOS) to switch between Vietnamese and English. Click the icon (right-click on Windows) for input method, charset and **Settings…**.

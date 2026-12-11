@@ -66,6 +66,9 @@ jobs:
             export NOTARY_KEY="$RUNNER_TEMP/notary.p8"
           fi
           ./macos/package.sh
+          if [ -z "$DEVELOPER_ID" ] || [ -z "$NOTARY_KEY_P8" ]; then
+            echo "::warning title=macOS build not notarized::Gatekeeper will say Apple could not verify TBitKey is free of malware. Add the Developer ID and notary secrets (docs/DEVELOPMENT.md)."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: macos
