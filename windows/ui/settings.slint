@@ -60,8 +60,10 @@ export global Cfg {
     in property <bool> update-checking;
     in property <bool> update-available;
     in property <string> update-status;
+    in property <bool> update-has-page;
     callback check-update();
     callback download-update();
+    callback open-release-page();
 }
 
 component NavItem inherits Rectangle {
@@ -376,9 +378,13 @@ component AboutPage inherits VerticalLayout {
             clicked => { Cfg.check-update(); }
         }
         if Cfg.update-available: Button {
-            text: Tr.t("update.download", Tr.rev);
+            text: Tr.t("update.install", Tr.rev);
             primary: true;
             clicked => { Cfg.download-update(); }
+        }
+        if Cfg.update-has-page: Button {
+            text: Tr.t("update.notes", Tr.rev);
+            clicked => { Cfg.open-release-page(); }
         }
     }
     if Cfg.update-status != "": Text {

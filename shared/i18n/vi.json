@@ -92,7 +92,14 @@
   "update.failed": "Không kiểm tra được cập nhật.",
   "update.download": "Tải về",
   "update.unavailable": "Bản dựng này không có kênh cập nhật.",
-  "menu.update": "Tải bản mới %@…",
+  "menu.update": "Cập nhật lên %@",
   "warning.secure_input": "Một ứng dụng đang bật Secure Input (ô mật khẩu), macOS tạm chặn bộ gõ",
-  "warning.tap_failed": "Không nhận được phím: hãy xóa TBitKey khỏi Trợ năng rồi thêm lại"
+  "warning.tap_failed": "Không nhận được phím: hãy xóa TBitKey khỏi Trợ năng rồi thêm lại",
+  "update.install": "Cập nhật ngay",
+  "update.notes": "Có gì mới",
+  "update.downloading": "Đang tải bản %@…",
+  "update.installing": "Đang cài bản mới, TBitKey sẽ tự mở lại…",
+  "update.install_failed": "Không cập nhật được. Hãy tải bản mới từ trang phát hành.",
+  "update.reauth_note": "Sau khi cập nhật, macOS có thể yêu cầu cấp lại quyền Trợ năng cho TBitKey.",
+  "menu.update_failed": "Mở trang tải bản mới…"
 }

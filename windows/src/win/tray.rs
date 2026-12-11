@@ -278,8 +278,20 @@ unsafe fn show_menu(hwnd: HWND) {
             .find(|h| h.0 == s.hotkey)
             .map(|h| h.1)
             .unwrap_or("");
-        if let super::update::Status::Available { version, .. } = super::update::status() {
-            append(menu, CMD_UPDATE, &l.t1("menu.update", &version), false);
+        use super::update::Status;
+        let item = match super::update::status() {
+            Status::Available { version, .. } => Some((l.t1("menu.update", &version), true)),
+            Status::Downloading { version, percent } => Some((
+                format!("{} {percent}%", l.t1("update.downloading", &version)),
+                false,
+            )),
+            Status::Installing => Some((l.t("update.installing"), false)),
+            Status::InstallFailed { .. } => Some((l.t("menu.update_failed"), true)),
+            _ => None,
+        };
+        if let Some((text, enabled)) = item {
+            let flags = MF_STRING | if enabled { 0 } else { MF_GRAYED };
+            AppendMenuW(menu, flags, CMD_UPDATE, wide(&text).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
         }
         append(
@@ -400,7 +412,10 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
             return;
         }
         CMD_UPDATE => {
-            open_update_page();
+            match super::update::status() {
+                super::update::Status::Available { .. } => super::update::install(hwnd),
+                _ => open_update_page(),
+            }
             return;
         }
         _ => {}
@@ -511,7 +526,10 @@ unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
 
 /// Opens the release page of an available update in the browser.
 pub(crate) unsafe fn open_update_page() {
-    if let super::update::Status::Available { url, .. } = super::update::status() {
+    use super::update::Status;
+    if let Status::Available { url, .. } | Status::InstallFailed { url, .. } =
+        super::update::status()
+    {
         ShellExecuteW(
             null_mut(),
             wide("open").as_ptr(),
@@ -575,6 +593,12 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TBK_UPDATE => {
+            if wparam == super::update::QUIT_FOR_UPDATE {
+                // The installer / new exe takes over; leave right away (the
+                // settings window may be running its own nested loop).
+                remove_icon(hwnd);
+                std::process::exit(0);
+            }
             super::settings::refresh();
             0
         }

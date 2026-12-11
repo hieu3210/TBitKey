@@ -92,7 +92,14 @@
   "update.failed": "Could not check for updates.",
   "update.download": "Download",
   "update.unavailable": "This build has no update channel.",
-  "menu.update": "Download version %@…",
+  "menu.update": "Update to %@",
   "warning.secure_input": "An app has Secure Input on (password field); macOS is blocking input methods",
-  "warning.tap_failed": "Not receiving keys: remove TBitKey from Accessibility and add it again"
+  "warning.tap_failed": "Not receiving keys: remove TBitKey from Accessibility and add it again",
+  "update.install": "Update now",
+  "update.notes": "What's new",
+  "update.downloading": "Downloading %@…",
+  "update.installing": "Installing the update, TBitKey will reopen…",
+  "update.install_failed": "The update failed. Please download it from the release page.",
+  "update.reauth_note": "After updating, macOS may ask you to grant TBitKey Accessibility access again.",
+  "menu.update_failed": "Open the download page…"
 }

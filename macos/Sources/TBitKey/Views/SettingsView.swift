@@ -332,8 +332,12 @@ struct AboutPage: View {
                 Toggle(l10n.t("update.auto"), isOn: $settings.checkUpdates).toggleStyle(.checkbox)
                 HStack {
                     Button(l10n.t("update.check")) { app.updater.check() }
-                        .disabled(app.updater.status == .checking)
+                        .disabled(app.updater.isBusy)
                     updateStatus
+                }
+                if case .available = app.updater.status {
+                    Text(l10n.t("update.reauth_note")).font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).frame(maxWidth: 360)
                 }
             }
             Spacer()
@@ -349,7 +353,17 @@ struct AboutPage: View {
         case .failed: Text(l10n.t("update.failed")).foregroundStyle(.red)
         case let .available(version, url):
             Text(l10n.t("update.available", version))
-            Button(l10n.t("update.download")) { NSWorkspace.shared.open(url) }.buttonStyle(.borderedProminent)
+            Button(l10n.t("update.install")) { app.updater.install() }.buttonStyle(.borderedProminent)
+            Button(l10n.t("update.notes")) { NSWorkspace.shared.open(url) }
+        case let .downloading(version, progress):
+            Text(l10n.t("update.downloading", version))
+            ProgressView(value: progress).frame(width: 120)
+        case .installing:
+            ProgressView().controlSize(.small)
+            Text(l10n.t("update.installing")).foregroundStyle(.secondary)
+        case let .installFailed(url):
+            Text(l10n.t("update.install_failed")).foregroundStyle(.red)
+            Button(l10n.t("update.download")) { NSWorkspace.shared.open(url) }
         }
     }
 }

@@ -147,14 +147,26 @@ fn load_update_status(ui: &SettingsWindow, l: Lang) {
     let cfg = ui.global::<Cfg>();
     let status = super::update::status();
     cfg.set_update_supported(crate::update::feed().is_some());
-    cfg.set_update_checking(status == Status::Checking);
+    cfg.set_update_checking(matches!(
+        status,
+        Status::Checking | Status::Downloading { .. } | Status::Installing
+    ));
     cfg.set_update_available(matches!(status, Status::Available { .. }));
+    cfg.set_update_has_page(matches!(
+        status,
+        Status::Available { .. } | Status::InstallFailed { .. }
+    ));
     cfg.set_update_status(
         match status {
             Status::Idle | Status::Checking => String::new(),
             Status::Latest => l.t("update.latest"),
             Status::Failed => l.t("update.failed"),
             Status::Available { version, .. } => l.t1("update.available", &version),
+            Status::Downloading { version, percent } => {
+                format!("{} {percent}%", l.t1("update.downloading", &version))
+            }
+            Status::Installing => l.t("update.installing"),
+            Status::InstallFailed { .. } => l.t("update.install_failed"),
         }
         .into(),
     );
@@ -304,7 +316,16 @@ pub fn open() {
             load_update_status(&ui, lang());
         }
     });
-    cfg.on_download_update(|| unsafe { tray::open_update_page() });
+    let w = ui.as_weak();
+    cfg.on_download_update(move || {
+        if let Some(hwnd) = with_app(|a| a.hwnd) {
+            super::update::install(hwnd);
+        }
+        if let Some(ui) = w.upgrade() {
+            load_update_status(&ui, lang());
+        }
+    });
+    cfg.on_open_release_page(|| unsafe { tray::open_update_page() });
     let w = ui.as_weak();
     cfg.on_add_app(move |exe| {
         let exe = exe.trim().to_lowercase();

@@ -18,9 +18,21 @@ struct MenuView: View {
             Text("⚠︎ " + l10n.t("warning.secure_input"))
             Divider()
         }
-        if case let .available(version, url) = app.updater.status {
-            Button("⬆︎ " + l10n.t("menu.update", version)) { NSWorkspace.shared.open(url) }
+        switch app.updater.status {
+        case let .available(version, _):
+            Button("⬆︎ " + l10n.t("menu.update", version)) { app.updater.install() }
             Divider()
+        case let .downloading(version, progress):
+            Text("⬆︎ " + l10n.t("update.downloading", version) + " \(Int(progress * 100))%")
+            Divider()
+        case .installing:
+            Text("⬆︎ " + l10n.t("update.installing"))
+            Divider()
+        case let .installFailed(url):
+            Button("⚠︎ " + l10n.t("menu.update_failed")) { NSWorkspace.shared.open(url) }
+            Divider()
+        default:
+            EmptyView()
         }
         Button {
             app.toggle()

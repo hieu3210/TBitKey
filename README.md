@@ -33,7 +33,7 @@ TBitKey là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Gọn nhẹ, 
 - **Gõ tắt:** `vn` → *Việt Nam*, `hcm` → *Thành phố Hồ Chí Minh*; viết hoa theo cách gõ (`VN` → *VIỆT NAM*). Nhập/xuất danh sách gõ tắt ra tệp văn bản.
 - **Nhớ Việt/Anh cho từng ứng dụng** và danh sách ứng dụng luôn gõ tiếng Anh (Terminal, game…).
 - **Giao diện tiếng Việt và tiếng Anh**, theo ngôn ngữ máy hoặc tự chọn.
-- **Tự báo khi có phiên bản mới** (tắt được).
+- **Cập nhật ngay trong ứng dụng:** khi có bản mới, bấm **Cập nhật** trong menu hoặc mục *Giới thiệu*; TBitKey tự tải từ GitHub, kiểm tra tính toàn vẹn (SHA-256) rồi cài và mở lại. Tắt được việc tự kiểm tra.
 - **Riêng tư:** không thu thập dữ liệu, không gửi gì ra ngoài; chỉ kết nối GitHub khi kiểm tra phiên bản mới.
 
 ### Cài đặt
@@ -87,7 +87,7 @@ Ví dụ: `Tieengs Vieetj` → *Tiếng Việt*, `dduowngf` → *đường*, `Vi
 
 TBitKey is a free, open-source Vietnamese keyboard for macOS and Windows. It lives in the menu bar or system tray; its chip icon shows **V** for Vietnamese and **E** for English.
 
-**Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `user`, `test`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; per-app Vietnamese/English memory; Vietnamese and English interface; update notifications; no data collection.
+**Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `user`, `test`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; per-app Vietnamese/English memory; Vietnamese and English interface; one-click in-app updates from GitHub (SHA-256 verified); no data collection.
 
 **Install:** download from [Releases](https://github.com/hieu3210/TBitKey/releases).
 - **macOS 13+:** open the `.dmg`, drag TBitKey to Applications, open it (if macOS blocks it, use *System Settings → Privacy & Security → Open Anyway*), then enable TBitKey under *Privacy & Security → Accessibility*.

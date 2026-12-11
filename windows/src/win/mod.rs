@@ -424,11 +424,23 @@ unsafe extern "system" fn foreground_proc(
 pub fn run() {
     unsafe {
         // One instance only.
+        // After a self-update the old process may still be exiting: wait for it.
+        let after_update = std::env::args().any(|a| a == "--after-update");
         let name = wide("Local\\TBitKey.SingleInstance");
-        let _mutex = CreateMutexW(null_mut(), 1, name.as_ptr());
-        if GetLastError() == ERROR_ALREADY_EXISTS {
-            return;
+        let mut tries = if after_update { 50 } else { 1 };
+        loop {
+            let mutex = CreateMutexW(null_mut(), 1, name.as_ptr());
+            if GetLastError() != ERROR_ALREADY_EXISTS {
+                break;
+            }
+            CloseHandle(mutex);
+            tries -= 1;
+            if tries == 0 {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
         }
+        update::cleanup();
 
         // Crisp tray menu and settings window on high-DPI screens.
         windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
