@@ -15,6 +15,7 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>TBKVersion</key><string>__FULL_VERSION__</string>
     <key>TBKUpdateFeed</key><string>__UPDATE_FEED__</string>
     <key>NSHumanReadableCopyright</key><string>TBitKey · GPL-3.0-or-later</string>
 </dict>

@@ -10,6 +10,13 @@ struct MenuView: View {
         if !app.hasPermission {
             Button("⚠︎ " + l10n.t("permission.title")) { openSettings() }
             Divider()
+        } else if app.tapFailed {
+            Button("⚠︎ " + l10n.t("warning.tap_failed")) { app.openAccessibilitySettings() }
+            Divider()
+        }
+        if app.secureInput {
+            Text("⚠︎ " + l10n.t("warning.secure_input"))
+            Divider()
         }
         if case let .available(version, url) = app.updater.status {
             Button("⬆︎ " + l10n.t("menu.update", version)) { NSWorkspace.shared.open(url) }

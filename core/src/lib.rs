@@ -11,6 +11,7 @@
 
 pub mod charset;
 pub mod engine;
+pub mod english;
 pub mod ffi;
 pub mod input_method;
 pub mod letter;

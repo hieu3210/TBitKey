@@ -80,8 +80,8 @@
   "menu.options": "Options",
   "charset.viscii": "VISCII",
   "charset.cp1258": "Windows CP1258",
-  "typing.browser_fix": "Fix address-bar suggestions in browsers",
-  "typing.browser_fix.help": "Prevents lost letters when the browser auto-completes while you add accents.",
+  "typing.browser_fix": "Fix inline suggestions",
+  "typing.browser_fix.help": "Avoid lost letters when a field suggests text while you add accents: browser address bars, Spotlight, Raycast, Excel.",
   "settings.window_hint": "Changes apply immediately.",
   "about.engine_windows": "Rust core · Slint interface",
   "update.auto": "Check for new versions automatically",
@@ -92,5 +92,7 @@
   "update.failed": "Could not check for updates.",
   "update.download": "Download",
   "update.unavailable": "This build has no update channel.",
-  "menu.update": "Download version %@…"
+  "menu.update": "Download version %@…",
+  "warning.secure_input": "An app has Secure Input on (password field); macOS is blocking input methods",
+  "warning.tap_failed": "Not receiving keys: remove TBitKey from Accessibility and add it again"
 }

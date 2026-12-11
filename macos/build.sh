@@ -36,7 +36,8 @@ done
 # shellcheck disable=SC2086
 lipo -create $BINS -output "$APP/Contents/MacOS/TBitKey"
 # Release builds set TBITKEY_UPDATE_FEED (a GitHub "latest release" API URL); empty = no update check.
-sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" \
+# Bundle versions must be numeric (1.0.0); the full one (1.0.0-rc.1) goes in TBKVersion.
+sed -e "s/__VERSION__/${VERSION%%-*}/" -e "s/__FULL_VERSION__/$VERSION/" -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" \
     -e "s|__UPDATE_FEED__|${TBITKEY_UPDATE_FEED:-}|" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp "$ROOT"/shared/i18n/*.json "$APP/Contents/Resources/i18n/"
 cp Resources/AppIcon.icns Resources/Status*.png "$APP/Contents/Resources/"

@@ -165,25 +165,46 @@ impl Engine {
     }
 
     fn word_break(&mut self, key: char) -> Output {
-        if !self.config.macro_enabled || self.logical.is_empty() {
+        if self.logical.is_empty() {
             return Output::PassThrough;
         }
         let raw: String = self.raw.iter().collect();
-        let exp = self
-            .macros
-            .expand(&self.logical)
-            .or_else(|| self.macros.expand(&raw));
-        match exp {
-            Some(e) => {
+        if self.config.macro_enabled {
+            let exp = self
+                .macros
+                .expand(&self.logical)
+                .or_else(|| self.macros.expand(&raw));
+            if let Some(e) = exp {
                 let mut text = encode(&e, self.config.charset);
                 text.push(key);
-                Output::Replace {
+                return Output::Replace {
                     backspaces: self.shown.chars().count(),
                     text,
-                }
+                };
             }
-            None => Output::PassThrough,
         }
+        // A changed word goes back to the keys as typed when it did not end as
+        // a Vietnamese syllable ("user" briefly shows "ủe"; at the space it is
+        // "user"), or when it is a common English word Telex would mangle
+        // ("test", "class", "was").
+        let telex = matches!(
+            self.config.input_method,
+            InputMethod::Telex | InputMethod::SimpleTelex
+        );
+        let not_vietnamese =
+            self.raw.len() <= MAX_WORD && self.syl.locks == 0 && !self.syl.is_complete();
+        if self.config.spell_check
+            && self.logical != raw
+            && (not_vietnamese || (telex && crate::english::is_english(&raw)))
+        {
+            let mut text = encode(&raw, self.config.charset);
+            text.push(key);
+            return Output::Replace {
+                backspaces: self.shown.chars().count(),
+                text,
+            };
+        }
+        Output::PassThrough
     }
 
     /// Renders the raw keys of the current word.

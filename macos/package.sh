@@ -25,8 +25,17 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/TBitKey.app"
 ln -s /Applications "$STAGE/Applications"
+# Volume icon: the TBit chip shows on the mounted disk in Finder.
+cp Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns"
 rm -f "$DMG"
-hdiutil create -quiet -volname "TBitKey $VERSION" -srcfolder "$STAGE" -fs HFS+ -format ULFO "$DMG"
+RW="$STAGE.rw.dmg"
+hdiutil create -quiet -volname "TBitKey $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW"
+MNT=$(mktemp -d)
+hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$MNT" "$RW"
+SetFile -a C "$MNT" 2>/dev/null || xcrun SetFile -a C "$MNT"
+hdiutil detach -quiet "$MNT"
+hdiutil convert -quiet "$RW" -format ULFO -o "$DMG"
+rm -f "$RW"
 
 if [ -n "${DEVELOPER_ID:-}" ]; then
     codesign --force --timestamp --sign "$DEVELOPER_ID" "$DMG"

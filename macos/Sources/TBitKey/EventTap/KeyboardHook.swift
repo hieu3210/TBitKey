@@ -34,20 +34,59 @@ final class KeyboardHook {
     // Written on the main thread, read on the tap thread.
     private let configLock = NSLock()
     private var _hotkey: Hotkey = .ctrlShift
-    private var _browserFix = false
-    private var _timing = Timing.standard
-    var timing: Timing {
-        get { configLock.lock(); defer { configLock.unlock() }; return _timing }
-        set { configLock.lock(); _timing = newValue; configLock.unlock() }
+    private var _autocompleteFix = false
+    private var _frontmost = ""
+    /// The "fix inline suggestions" setting.
+    var autocompleteFix: Bool {
+        get { configLock.lock(); defer { configLock.unlock() }; return _autocompleteFix }
+        set { configLock.lock(); _autocompleteFix = newValue; configLock.unlock() }
+    }
+    /// Bundle id of the frontmost app; used when a key event names no target.
+    var frontmost: String {
+        get { configLock.lock(); defer { configLock.unlock() }; return _frontmost }
+        set { configLock.lock(); _frontmost = newValue; configLock.unlock() }
     }
     var hotkey: Hotkey {
         get { configLock.lock(); defer { configLock.unlock() }; return _hotkey }
         set { configLock.lock(); _hotkey = newValue; configLock.unlock() }
     }
-    /// The frontmost app is a web browser and the address-bar fix is on.
-    var browserFix: Bool {
-        get { configLock.lock(); defer { configLock.unlock() }; return _browserFix }
-        set { configLock.lock(); _browserFix = newValue; configLock.unlock() }
+
+    /// Apps that show an inline suggestion (selected text after the caret)
+    /// while typing: browser address bars, launchers, Excel cells. Corrections
+    /// first type a placeholder that replaces the suggestion.
+    static let autocompleteApps: Set<String> = [
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium",
+        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "org.mozilla.firefox",
+        "org.mozilla.firefoxdeveloperedition", "com.microsoft.edgemac", "com.brave.Browser",
+        "company.thebrowser.Browser", "company.thebrowser.dia", "com.operasoftware.Opera",
+        "com.vivaldi.Vivaldi", "com.coccoc.Coccoc", "ru.yandex.desktop.yandex-browser",
+        "app.zen-browser.zen", "com.openai.atlas",
+        "com.apple.Spotlight", "com.raycast.macos", "com.runningwithcrayons.Alfred",
+        "com.microsoft.Excel",
+    ]
+
+    /// Terminals read keys as a byte stream and need longer pauses between the
+    /// Backspaces and the new text (list from XKey).
+    static let terminals: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "io.alacritty", "com.mitchellh.ghostty",
+        "net.kovidgoyal.kitty", "com.github.wez.wezterm", "com.raphaelamorim.rio", "dev.warp.Warp-Stable",
+        "co.zeit.hyper", "org.tabby", "com.termius-dmg.mac",
+    ]
+
+    /// Bundle ids by pid (tap thread only).
+    private var bundleCache: [pid_t: String] = [:]
+
+    /// The app that will receive `event`. Spotlight and other panels take key
+    /// focus without becoming the frontmost app, so the event's target process
+    /// is asked first.
+    private func receiver(of event: CGEvent) -> String {
+        let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
+        guard pid > 0 else { return frontmost }
+        if let id = bundleCache[pid] { return id }
+        let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? frontmost
+        if bundleCache.count > 64 { bundleCache.removeAll() }
+        bundleCache[pid] = id
+        return id
     }
     /// Called on the main thread when the switch hotkey is pressed.
     var onToggle: (() -> Void)?
@@ -208,14 +247,15 @@ final class KeyboardHook {
         case let .replace(backspaces, text):
             // An inline suggestion may be selected after the caret: typing a
             // character replaces it, and one more Backspace removes that character.
-            let fix = browserFix && backspaces > 0
+            let app = receiver(of: event)
+            let fix = autocompleteFix && backspaces > 0 && Self.autocompleteApps.contains(app)
             let count = backspaces + (fix ? 1 : 0)
             // Stamp the posted events with the swallowed key's time (plus 1 ns each).
             // When typing fast the next real key is often already queued with a
             // later time; keeping our events earlier preserves the order for apps
             // that sort or drop key events by timestamp.
             var stamp = event.timestamp
-            let pause = timing
+            let pause = Self.terminals.contains(app) ? Timing.terminal : Timing.standard
             if fix {
                 postText("\u{202F}", proxy: proxy, stamp: &stamp)
                 usleep(1000)

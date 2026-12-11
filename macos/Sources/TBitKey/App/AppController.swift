@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
@@ -13,6 +14,12 @@ final class AppController: ObservableObject {
     private(set) lazy var hook = KeyboardHook(engine: engine)
 
     @Published var hasPermission = KeyboardHook.hasPermission
+    /// Another app enabled Secure Input: macOS sends no keys to any event tap.
+    @Published var secureInput = false
+    /// Permission looks granted but the tap could not be created (a stale
+    /// Accessibility entry after an update).
+    @Published var tapFailed = false
+    private var healthTimer: Timer?
     @Published var notice: String?
 
     private var permissionTimer: Timer?
@@ -36,10 +43,15 @@ final class AppController: ObservableObject {
     }
 
     func start() {
+        healthTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let secure = IsSecureEventInputEnabled()
+            if secure != self.secureInput { self.secureInput = secure }
+        }
         updater.schedule { [weak self] in self?.settings.checkUpdates ?? false }
         if KeyboardHook.hasPermission {
             hasPermission = true
-            hook.start()
+            tapFailed = !hook.start()
         } else {
             KeyboardHook.requestPermission()
             waitForPermission()
@@ -52,7 +64,7 @@ final class AppController: ObservableObject {
             guard let self, KeyboardHook.hasPermission else { return }
             t.invalidate()
             self.hasPermission = true
-            self.hook.start()
+            self.tapFailed = !self.hook.start()
         }
     }
 
@@ -61,8 +73,8 @@ final class AppController: ObservableObject {
         engine.apply(settings)
         engine.setMacros(settings.macros)
         hook.hotkey = settings.hotkey
-        hook.browserFix = settings.browserFix && Self.browsers.contains(currentApp ?? "")
-        hook.timing = Self.terminals.contains(currentApp ?? "") ? .terminal : .standard
+        hook.autocompleteFix = settings.browserFix
+        hook.frontmost = currentApp ?? ""
         engine.enabled = settings.enabled && !isExcluded(currentApp)
         objectWillChange.send()
     }
@@ -77,22 +89,6 @@ final class AppController: ObservableObject {
         }
         if settings.enabled, isExcluded(currentApp) { engine.enabled = false }
     }
-
-    static let browsers: Set<String> = [
-        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium",
-        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "org.mozilla.firefox",
-        "org.mozilla.firefoxdeveloperedition", "com.microsoft.edgemac", "com.brave.Browser",
-        "company.thebrowser.Browser", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
-        "com.coccoc.Coccoc", "ru.yandex.desktop.yandex-browser", "app.zen-browser.zen",
-    ]
-
-    /// Terminals read keys as a byte stream and need longer pauses between the
-    /// Backspaces and the new text (list from XKey).
-    static let terminals: Set<String> = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "io.alacritty", "com.mitchellh.ghostty",
-        "net.kovidgoyal.kitty", "com.github.wez.wezterm", "com.raphaelamorim.rio", "dev.warp.Warp-Stable",
-        "co.zeit.hyper", "org.tabby", "com.termius-dmg.mac",
-    ]
 
     private func isExcluded(_ bundleId: String?) -> Bool {
         guard let id = bundleId else { return false }

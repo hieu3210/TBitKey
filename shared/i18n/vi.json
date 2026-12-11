@@ -80,8 +80,8 @@
   "menu.options": "Tùy chọn",
   "charset.viscii": "VISCII",
   "charset.cp1258": "Windows CP1258",
-  "typing.browser_fix": "Sửa lỗi gợi ý trên thanh địa chỉ trình duyệt",
-  "typing.browser_fix.help": "Tránh mất chữ khi trình duyệt tự gợi ý địa chỉ trong lúc gõ dấu.",
+  "typing.browser_fix": "Sửa lỗi gợi ý tự động",
+  "typing.browser_fix.help": "Tránh mất chữ khi ô nhập tự gợi ý trong lúc gõ dấu: thanh địa chỉ trình duyệt, Spotlight, Raycast, Excel.",
   "settings.window_hint": "Thay đổi được áp dụng ngay.",
   "about.engine_windows": "Lõi Rust · Giao diện Slint",
   "update.auto": "Tự động kiểm tra bản mới",
@@ -92,5 +92,7 @@
   "update.failed": "Không kiểm tra được cập nhật.",
   "update.download": "Tải về",
   "update.unavailable": "Bản dựng này không có kênh cập nhật.",
-  "menu.update": "Tải bản mới %@…"
+  "menu.update": "Tải bản mới %@…",
+  "warning.secure_input": "Một ứng dụng đang bật Secure Input (ô mật khẩu), macOS tạm chặn bộ gõ",
+  "warning.tap_failed": "Không nhận được phím: hãy xóa TBitKey khỏi Trợ năng rồi thêm lại"
 }

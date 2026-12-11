@@ -82,6 +82,30 @@ const NUCLEI: &[&str] = &[
     "oao", "oeo", "ie^u", "ye^u", "uo^i", "u+o+i", "u+o+u", "uya", "uye^", "uyu",
 ];
 
+/// Does `nuc` carry exactly the letters and marks of some nucleus?
+fn nucleus_exact(nuc: &[VChar]) -> bool {
+    NUCLEI.iter().any(|pattern| {
+        let mut p = pattern.chars().peekable();
+        let mut letters = 0;
+        while let Some(b) = p.next() {
+            let m = match p.peek() {
+                Some('^') => Mark::Circumflex,
+                Some('(') => Mark::Breve,
+                Some('+') => Mark::Horn,
+                _ => Mark::None,
+            };
+            if m != Mark::None {
+                p.next();
+            }
+            match nuc.get(letters) {
+                Some(v) if v.base == b && v.mark == m => letters += 1,
+                _ => return false,
+            }
+        }
+        letters == nuc.len()
+    })
+}
+
 /// Is `nuc` (the vowel run) compatible with some nucleus? Unmarked letters may
 /// still receive a mark later, so they match any mark.
 pub(crate) fn nucleus_fits(nuc: &[VChar]) -> bool {
@@ -221,6 +245,24 @@ impl Syllable {
             };
             out.push(compose_case(v.base, v.mark, tone, v.upper));
         }
+    }
+
+    /// Is this a finished Vietnamese syllable? Stricter than [`is_plausible`]:
+    /// the rhyme must be a whole rhyme and the vowel marks must be exactly those
+    /// of a real nucleus ("ủe" could still become "uể" while typing, but at the
+    /// end of the word it is not Vietnamese).
+    ///
+    /// [`is_plausible`]: Self::is_plausible
+    pub fn is_complete(&self) -> bool {
+        if !self.is_plausible() {
+            return false;
+        }
+        let s = self.split();
+        if s.init_end == self.chars.len() {
+            return true; // consonants only, e.g. "đ"
+        }
+        let rhyme: String = self.chars[s.init_end..].iter().map(|v| v.base).collect();
+        RHYMES.contains(&rhyme.as_str()) && nucleus_exact(&self.chars[s.init_end..s.nuc_end])
     }
 
     /// Can this still become (or is it) a Vietnamese syllable?

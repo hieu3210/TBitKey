@@ -1,136 +1,106 @@
-# TBitKey
+<p align="center">
+  <img src="tools/icon/tbit-source.png" width="128" alt="TBitKey">
+</p>
 
-**Bộ gõ tiếng Việt nhanh, gọn, nhẹ cho macOS và Windows** · *A fast, small, light Vietnamese keyboard for macOS and Windows*
+<h1 align="center">TBitKey</h1>
 
-[Tiếng Việt](#tiếng-việt) · [English](#english)
+<p align="center">
+  <b>Bộ gõ tiếng Việt nhanh, gọn, nhẹ cho macOS và Windows</b><br>
+  <i>A fast, small, light Vietnamese keyboard for macOS and Windows</i>
+</p>
+
+<p align="center">
+  <a href="https://github.com/hieu3210/TBitKey/releases"><b>⬇ Tải về / Download</b></a> ·
+  <a href="#tiếng-việt">Tiếng Việt</a> · <a href="#english">English</a>
+</p>
 
 ---
 
 ## Tiếng Việt
 
+TBitKey là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Gọn nhẹ, không cần cài thêm gì, chạy ngầm trên thanh menu (macOS) hoặc khay hệ thống (Windows). Biểu tượng chip hiện chữ **V** khi gõ tiếng Việt và **E** khi gõ tiếng Anh.
+
+<p align="center"><img src="docs/images/settings-typing-vi.png" width="640" alt="Cửa sổ Cài đặt"></p>
+
 ### Tính năng
-- **Kiểu gõ:** Telex, Telex giản lược, VNI, VIQR.
-- **Gõ dấu tự do:** gõ dấu ở bất kỳ đâu trong từ (`vieejt`, `viejet`, `vieetj` → *việt*); hoàn tác bằng cách gõ lặp (`ss` → *s*, `aaa` → *aa*, `ww` → *w*); `z` / `0` để xóa dấu.
-- **Đặt dấu kiểu cũ hoặc kiểu mới:** *hòa, thủy* ↔ *hoà, thuỷ*.
-- **Tự nhận biết tiếng Anh:** những từ không thể là tiếng Việt được giữ nguyên (`window`, `class`, `terminal`).
-- **Bảng mã:** Unicode dựng sẵn, Unicode tổ hợp, TCVN3 (ABC), VNI Windows, VIQR, VISCII, Windows CP1258; có công cụ chuyển mã văn bản và clipboard.
-- **Sửa lỗi gợi ý trên thanh địa chỉ trình duyệt** (Chrome, Edge, Safari, Firefox, Cốc Cốc…): không mất chữ khi trình duyệt tự gợi ý trong lúc gõ dấu.
-- **Gõ tắt:** `vn` → *Việt Nam*, viết hoa theo cách gõ (`VN` → *VIỆT NAM*); nhập/xuất tệp `từ_tắt<TAB>nội_dung`.
-- **Nhớ chế độ Việt/Anh cho từng ứng dụng**, danh sách ứng dụng luôn gõ tiếng Anh.
-- **Giao diện song ngữ Việt/Anh**, theo ngôn ngữ hệ thống hoặc tự chọn.
-- **Tự kiểm tra bản mới** (bản phát hành): báo trong menu và trang Giới thiệu, bấm để tải về; tắt được.
-- **Nhẹ:** lõi chỉ ~0,9 µs mỗi phím; bộ cài macOS (.dmg) ~0,8 MB.
 
-### Phím chuyển Việt/Anh
-Mặc định **Ctrl + Shift** (⌃⇧ trên macOS). Có thể đổi sang Alt + Shift, Ctrl + Space hoặc Alt + Z.
+- **Đủ kiểu gõ:** Telex, Telex giản lược, VNI, VIQR.
+- **Gõ dấu tự do:** gõ dấu ở đâu trong từ cũng được (`vieetj`, `vieejt`, `viejet` → *việt*). Gõ lặp để bỏ dấu (`ss` → *s*, `aaa` → *aa*); `z` (Telex) hoặc `0` (VNI) để xóa dấu.
+- **Đặt dấu kiểu cũ hoặc kiểu mới:** *hòa, thủy* hoặc *hoà, thuỷ*.
+- **Tự nhận biết tiếng Anh:** gõ `window`, `class`, `user`, `test`… vẫn ra đúng chữ tiếng Anh, không cần tắt bộ gõ.
+- **Gõ ổn định trong mọi ứng dụng:** gõ nhanh không mất chữ; không lỗi khi ô nhập tự gợi ý (thanh địa chỉ Chrome/Safari/Edge/Cốc Cốc, Spotlight, Raycast, Excel); chạy tốt trong Terminal và trình soạn thảo mã.
+- **Bảng mã:** Unicode dựng sẵn, Unicode tổ hợp, TCVN3 (ABC), VNI Windows, VIQR, VISCII, Windows CP1258. Có công cụ chuyển mã văn bản và chuyển mã clipboard.
+- **Gõ tắt:** `vn` → *Việt Nam*, `hcm` → *Thành phố Hồ Chí Minh*; viết hoa theo cách gõ (`VN` → *VIỆT NAM*). Nhập/xuất danh sách gõ tắt ra tệp văn bản.
+- **Nhớ Việt/Anh cho từng ứng dụng** và danh sách ứng dụng luôn gõ tiếng Anh (Terminal, game…).
+- **Giao diện tiếng Việt và tiếng Anh**, theo ngôn ngữ máy hoặc tự chọn.
+- **Tự báo khi có phiên bản mới** (tắt được).
+- **Riêng tư:** không thu thập dữ liệu, không gửi gì ra ngoài; chỉ kết nối GitHub khi kiểm tra phiên bản mới.
 
-### Cài đặt và build
+### Cài đặt
 
-**macOS 13 trở lên**
-```sh
-./macos/build.sh            # tạo target/macos/TBitKey.app (thêm "universal" cho arm64 + x86_64)
-open target/macos/TBitKey.app
-./macos/package.sh          # đóng gói target/macos/TBitKey-<phiên bản>-macOS.dmg
-```
-Lần đầu chạy, cấp quyền tại **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng**. Build chỉ cần Rust và Command Line Tools (không cần Xcode).
+Tải tệp phù hợp ở trang [Releases](https://github.com/hieu3210/TBitKey/releases).
 
-**Windows 10/11**
-```sh
-cargo build --release -p tbitkey-win   # target\release\TBitKey.exe
-```
-Bộ cài `.msi` (cài cho người dùng hiện tại, không cần quyền Administrator) được build bằng WiX v5 từ [windows/installer/TBitKey.wxs](windows/installer/TBitKey.wxs); lệnh mẫu nằm ở đầu tệp.
-TBitKey chạy ở khay hệ thống. Bấm chuột trái vào biểu tượng **V/E** để chuyển Việt/Anh, bấm chuột phải để mở menu và mục **Cài đặt…** (cửa sổ Slint kiểu Fluent, song ngữ). Để gõ được vào ứng dụng chạy quyền Administrator, hãy chạy TBitKey bằng quyền Administrator.
+**macOS 13 Ventura trở lên** (chip Apple và Intel): tệp `TBitKey-…-macOS.dmg`
+1. Mở tệp `.dmg`, kéo **TBitKey** vào thư mục **Applications**.
+2. Mở TBitKey. Nếu macOS báo không mở được vì chưa xác minh nhà phát triển: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, bấm **Vẫn mở**.
+3. Cấp quyền tại **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng**: bật **TBitKey**. Bộ gõ hoạt động ngay, không cần khởi động lại.
 
-**Công cụ dòng lệnh**
-```sh
-cargo run -p tbitkey-cli -- type "Vieetj Nam"                      # Việt Nam
-cargo run -p tbitkey-cli -- type -m vni "Vie65t Nam"
-cargo run -p tbitkey-cli -- convert --from tcvn3 --to unicode < in.txt
-```
+**Windows 10 và 11:** tệp `TBitKey-…-windows-x64.msi`, hoặc `…-arm64.msi` cho máy chạy chip ARM
+1. Mở tệp `.msi`. Không cần quyền Administrator.
+2. Nếu Windows SmartScreen cảnh báo, bấm **More info → Run anyway**.
+3. TBitKey tự chạy sau khi cài và có trong menu Start.
 
-### Phát hành
-Đẩy tag trùng phiên bản trong `Cargo.toml` (ví dụ `git tag v0.2.0 && git push origin v0.2.0`). Workflow [release.yml](.github/workflows/release.yml) sẽ build và tạo một bản nháp GitHub Release gồm:
-- `.dmg` cho macOS (universal);
-- `.msi` và `.zip` bản portable cho Windows x64 và ARM64;
-- tệp `SHA256SUMS.txt`.
+Muốn dùng không cần cài đặt thì tải bản `…-portable.zip`, giải nén và chạy `TBitKey.exe`.
 
-Bản phát hành có sẵn địa chỉ kiểm tra cập nhật trỏ tới chính repository này.
+> Nên tắt các bộ gõ tiếng Việt khác (Unikey, EVKey, OpenKey, bộ gõ tiếng Việt có sẵn của macOS/Windows) để tránh hai bộ gõ cùng xử lý một phím.
 
-Ký số chỉ chạy khi repository có các secret sau:
-- **macOS:** `MACOS_CERT_P12` (base64), `MACOS_CERT_PASSWORD`, `MACOS_DEVELOPER_ID`. Thêm `NOTARY_KEY_P8` (base64), `NOTARY_KEY_ID`, `NOTARY_ISSUER` để notarize bằng App Store Connect API key.
-- **Windows:** `WINDOWS_CERT_PFX` (base64), `WINDOWS_CERT_PASSWORD`.
+### Sử dụng
 
-Thiếu secret thì bản build vẫn được tạo nhưng không ký. Khi đó macOS Gatekeeper và Windows SmartScreen sẽ cảnh báo lúc mở.
+- **Chuyển Việt/Anh:** nhấn **Ctrl + Shift** (⌃⇧ trên macOS), hoặc bấm vào biểu tượng (Windows: chuột trái). Có thể đổi sang Alt + Shift, Ctrl + Space hoặc Alt + Z.
+- **Menu:** bấm vào biểu tượng (Windows: chuột phải) để đổi kiểu gõ, bảng mã, chuyển mã clipboard và mở **Cài đặt…**.
+- **Gõ thử:** trang *Kiểu gõ* trong Cài đặt có ô gõ thử để xem kết quả ngay.
 
-Mọi icon (ứng dụng, menu bar/khay hệ thống có chữ V/E, logo trong Cài đặt) được tạo từ ảnh chip TBit [tools/icon/tbit-source.png](tools/icon/tbit-source.png) bằng [tools/icon/make-icons.swift](tools/icon/make-icons.swift).
+**Bảng gõ nhanh**
 
-### Cấu hình
-macOS và Windows dùng chung định dạng ([shared/config-schema.json](shared/config-schema.json)):
-- macOS: `~/Library/Application Support/TBitKey/config.json` và `macros.txt`
-- Windows: `%APPDATA%\TBitKey\config.json` và `macros.txt`
+| Kết quả | Telex | VNI |
+|---|---|---|
+| sắc, huyền, hỏi, ngã, nặng | `s` `f` `r` `x` `j` | `1` `2` `3` `4` `5` |
+| xóa dấu | `z` | `0` |
+| â ê ô | `aa` `ee` `oo` | `a6` `e6` `o6` |
+| ă | `aw` | `a8` |
+| ơ ư | `ow` `uw` (hoặc `w`) | `o7` `u7` |
+| đ | `dd` | `d9` |
+
+Ví dụ: `Tieengs Vieetj` → *Tiếng Việt*, `dduowngf` → *đường*, `Vie65t Nam` (VNI) → *Việt Nam*.
+
+### Khắc phục sự cố
+
+- **Không gõ được tiếng Việt (macOS):** kiểm tra TBitKey đã được bật trong *Trợ năng*. Sau khi cập nhật lên phiên bản mới, hãy xóa TBitKey khỏi danh sách Trợ năng (nút **−**) rồi thêm lại. TBitKey sẽ báo trong menu khi gặp trường hợp này.
+- **Tạm thời không gõ được ở mọi nơi (macOS):** một ứng dụng đang bật *Secure Input* (thường là ô nhập mật khẩu đang mở). TBitKey báo trong menu; đóng ô mật khẩu hoặc ứng dụng đó là gõ lại được.
+- **Không gõ được vào ứng dụng chạy quyền Administrator (Windows):** Windows không cho phần mềm thường gửi phím vào ứng dụng quyền cao hơn. Hãy chạy TBitKey bằng *Run as administrator* khi cần gõ vào các ứng dụng đó.
+- **Một ứng dụng hay gõ sai:** thêm ứng dụng đó vào danh sách *luôn gõ tiếng Anh* trong trang *Ứng dụng*, và [báo lỗi](https://github.com/hieu3210/TBitKey/issues) kèm tên ứng dụng và ví dụ gõ.
+- **Cần gõ đúng một từ tiếng Anh bị đổi thành tiếng Việt:** gõ lặp phím dấu để bỏ dấu (ví dụ `buss` → *bus*), hoặc chuyển sang chế độ E.
 
 ---
 
 ## English
 
-### Features
-- **Input methods:** Telex, Simple Telex, VNI, VIQR.
-- **Free tone placement:** type the tone anywhere in the word. Repeat a key to undo it (`ss`, `aaa`, `ww`). Use `z` / `0` to remove a tone.
-- **Traditional or new tone placement:** *hòa, thủy* or *hoà, thuỷ*.
-- **English detection:** words that cannot be Vietnamese are left as typed.
-- **Charsets:** Unicode (precomposed and combining), TCVN3 (ABC), VNI Windows, VIQR, VISCII and Windows CP1258, with a text and clipboard converter.
-- **Browser address-bar fix:** accents no longer clash with inline URL suggestions.
-- **Text expansion** that follows the case you type, with import and export.
-- **Per-app Vietnamese/English memory** and an exclusion list.
-- **Bilingual UI** in Vietnamese and English.
-- **Update check** in release builds (menu and About page, can be turned off).
+TBitKey is a free, open-source Vietnamese keyboard for macOS and Windows. It lives in the menu bar or system tray; its chip icon shows **V** for Vietnamese and **E** for English.
 
-### Build
-- **macOS:** run `./macos/build.sh`, then open `target/macos/TBitKey.app` and grant Accessibility access. `./macos/package.sh` makes the `.dmg`.
-- **Windows:** run `cargo build --release -p tbitkey-win`. The per-user MSI is built with WiX v5 from `windows/installer/TBitKey.wxs`.
-- **Tests:** run `cargo test --workspace`.
+**Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `user`, `test`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; per-app Vietnamese/English memory; Vietnamese and English interface; update notifications; no data collection.
 
-### Release
-Push a tag that matches the `Cargo.toml` version (for example `v0.2.0`). `release.yml` builds and drafts a GitHub release containing:
-- the macOS `.dmg`;
-- Windows `.msi` installers and portable `.zip` files for x64 and ARM64;
-- `SHA256SUMS.txt`.
+**Install:** download from [Releases](https://github.com/hieu3210/TBitKey/releases).
+- **macOS 13+:** open the `.dmg`, drag TBitKey to Applications, open it (if macOS blocks it, use *System Settings → Privacy & Security → Open Anyway*), then enable TBitKey under *Privacy & Security → Accessibility*.
+- **Windows 10/11:** run the `.msi` (x64 or ARM64; no admin rights needed), or unzip the portable build.
 
-Signing and notarization run only when the secrets listed in the Vietnamese section are set.
+**Use:** press **Ctrl + Shift** (⌃⇧ on macOS) to switch between Vietnamese and English. Click the icon (right-click on Windows) for input method, charset and **Settings…**.
+
+**Troubleshooting:** after an update on macOS, remove TBitKey from Accessibility and add it again. If no app accepts Vietnamese, another app has Secure Input on (an open password field). On Windows, run TBitKey as administrator to type into elevated apps. Report problems at [Issues](https://github.com/hieu3210/TBitKey/issues).
 
 ---
 
-## Kiến trúc / Architecture
-
-```
-core/      Rust engine: syllable model, input methods, spell rules, charsets, macros, C ABI
-  include/tbitkey.h   C header used by the macOS app (and any future adapter)
-cli/       `tbk`: type, convert, bench
-macos/     SwiftUI menu-bar app + CGEventTap hook (links libtbitkey_core.a)
-windows/   Rust Win32 app: WH_KEYBOARD_LL hook, SendInput, tray menu, Slint settings window (ui/settings.slint)
-shared/    i18n (vi.json, en.json) and the shared config schema
-```
-
-All Vietnamese logic lives in `core`. A platform adapter only forwards keys and then does one of two things:
-- **PassThrough:** lets the key through unchanged.
-- **Replace:** sends *n* × Backspace followed by the new text.
-
-The engine keeps the raw keys of the current word and re-renders the word on every key. This keeps tone placement, undo and English restore consistent.
-
-## Lộ trình / Roadmap
-
-| Mốc | Nội dung | Trạng thái |
-|---|---|---|
-| M0 | Workspace, giấy phép, CI | ✅ |
-| M1 | Lõi Rust: Telex/VNI/VIQR, đặt dấu, chính tả, bảng mã, gõ tắt, FFI | ✅ |
-| M2 | macOS: menu bar, CGEventTap, Cài đặt SwiftUI song ngữ | ✅ build được, cần kiểm thử trên nhiều ứng dụng |
-| M3 | Windows: hook, SendInput, khay hệ thống, menu song ngữ | ✅ biên dịch được, cần kiểm thử trên Windows |
-| M4 | Cửa sổ Cài đặt cho Windows (Slint), sửa lỗi gợi ý trình duyệt, thêm bảng mã VISCII/CP1258 | ✅ biên dịch được; VPS chưa làm (chưa có bảng mã đối chiếu được) |
-| M5 | Icon, bộ cài .dmg/.msi, ký số/notarize trong CI, kiểm tra bản mới, workflow phát hành | ✅ .dmg đã thử; .msi, ký số và kiểm tra cập nhật chưa chạy thật (cần CI Windows và chứng thư số) |
-| Sau 1.0 | Chế độ IMK (macOS) và TSF (Windows), Linux (Fcitx5/IBus) | ⏳ |
-
 ## Giấy phép / License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+TBitKey is free software under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE). Building from source: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-TBitKey learns from the Vietnamese input method community, including UniKey, OpenKey, GoTiengViet, EVKey, XKey, PHTV, Gõ Nhanh, VnKey, GoxKey and bamboo.
+TBitKey learns from the Vietnamese input method community: UniKey, OpenKey, GoTiengViet, EVKey, XKey, PHTV, Gõ Nhanh, VnKey, GoxKey, GMKeyboard and bamboo.

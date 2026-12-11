@@ -29,8 +29,10 @@ if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
 Invoke-Logged 'wix version' { wix --version }
 Invoke-Logged 'wix extension' { wix extension add -g WixToolset.Util.wixext/5.0.2 }
 New-Item -ItemType Directory -Force -Path (Split-Path $Out) | Out-Null
+# MSI versions are numeric only: 1.0.0-rc.1 installs as 1.0.0.
+$msiVersion = ($Version -split '-')[0]
 Invoke-Logged 'wix build' {
     wix build "$PSScriptRoot\TBitKey.wxs" -arch $Arch -ext WixToolset.Util.wixext `
-        -d "Version=$Version" -d "ExePath=$Exe" -o $Out
+        -d "Version=$msiVersion" -d "ExePath=$Exe" -o $Out
 }
 Write-Host "Built $Out"

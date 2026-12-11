@@ -31,7 +31,10 @@ fn roundtrip(method: InputMethod, modern: bool) {
     let mut failed = Vec::new();
     for w in WORDS.split_whitespace() {
         for word in [w.to_string(), w.to_uppercase(), capitalize(w)] {
-            let keys: String = to_raw(&word, method).into_iter().collect();
+            // The trailing space ends the word, which runs the end-of-word check.
+            let mut keys: String = to_raw(&word, method).into_iter().collect();
+            keys.push(' ');
+            let word = format!("{word} ");
             let got = type_text(&keys, &cfg);
             if got != word {
                 failed.push(format!("{word} ← {keys:?} gave {got:?}"));
@@ -44,6 +47,49 @@ fn roundtrip(method: InputMethod, modern: bool) {
         failed.len(),
         failed.join("\n")
     );
+}
+
+/// English words typed in Telex must come out unchanged once the word ends.
+const ENGLISH: &str = "
+user users issue queue value true blue sue due cue clue window windows class string
+return status zoom text google facebook github email file folder test code docker
+server client query request response update import export public private static
+void int float double boolean array list map set get put post delete null undefined
+class pass less guess process address success was test best last cost trust toast
+function const let async await yield break continue default switch case
+";
+
+#[test]
+fn english_words_survive_telex() {
+    let cfg = Config::default();
+    let mut failed = Vec::new();
+    for w in ENGLISH.split_whitespace() {
+        let got = type_text(&format!("{w} "), &cfg);
+        if got != format!("{w} ") {
+            failed.push(format!("{w} gave {got:?}"));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Key sequences that Vietnamese typists really use must still give Vietnamese,
+/// even when they spell an English word.
+#[test]
+fn vietnamese_sequences_win_over_english() {
+    let cfg = Config::default();
+    for (keys, want) in [
+        ("as ", "á "),
+        ("cars ", "cá "),
+        ("thus ", "thú "),
+        ("sex ", "sẽ "),
+        ("var ", "vả "),
+        ("max ", "mã "),
+        ("chaos ", "cháo "),
+        ("tets ", "tét "),
+        ("buss ", "bus "),
+    ] {
+        assert_eq!(type_text(keys, &cfg), want, "{keys:?}");
+    }
 }
 
 fn capitalize(w: &str) -> String {

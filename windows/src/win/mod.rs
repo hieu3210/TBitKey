@@ -18,8 +18,10 @@ use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-/// Browsers whose address bar auto-completes while typing.
-const BROWSERS: [&str; 10] = [
+/// Apps that auto-complete inline while typing (browser address bars, Excel
+/// cells): corrections first type a placeholder that replaces the suggestion.
+const AUTOCOMPLETE_APPS: [&str; 11] = [
+    "excel.exe",
     "chrome.exe",
     "msedge.exe",
     "firefox.exe",
@@ -41,6 +43,9 @@ pub(crate) struct App {
     pub lang: Lang,
     pub hwnd: HWND,
     pub current_app: String,
+    /// The foreground app runs elevated and we do not: Windows (UIPI) drops
+    /// the keys we would send, so typing passes through untouched.
+    blocked: bool,
     hotkey_armed: bool,
 }
 
@@ -68,6 +73,7 @@ impl App {
             lang,
             hwnd: null_mut(),
             current_app: String::new(),
+            blocked: false,
             hotkey_armed: false,
         };
         app.apply();
@@ -216,6 +222,10 @@ fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
     let vk = kb.vkCode as u16;
     let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
     let hotkey = app.settings.hotkey.as_str();
+    if app.blocked {
+        // Keys we send would be dropped by Windows; leave typing alone.
+        return Verdict::Pass;
+    }
 
     // Modifier-only hotkeys (Ctrl+Shift, Alt+Shift): toggle on release.
     let pair = match hotkey {
@@ -287,7 +297,8 @@ fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
     match out {
         Output::PassThrough => Verdict::Pass,
         Output::Replace { backspaces, text } => {
-            let fix = app.settings.browser_fix && BROWSERS.contains(&app.current_app.as_str());
+            let fix =
+                app.settings.browser_fix && AUTOCOMPLETE_APPS.contains(&app.current_app.as_str());
             send(backspaces, &text, fix);
             Verdict::Swallow
         }
@@ -330,24 +341,57 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
 }
 
 /// Executable name (e.g. "code.exe") of the window's process.
-fn exe_name(hwnd: HWND) -> String {
+/// Exe name (lowercase) of the window's process, and whether that process is
+/// out of reach for our injected keys (elevated while we are not).
+fn window_process(hwnd: HWND) -> (String, bool) {
     unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, &mut pid);
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if h.is_null() {
-            return String::new();
+            // Protected or elevated processes may refuse even this.
+            return (String::new(), !self_elevated());
         }
         let mut buf = [0u16; 512];
         let mut len = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut len);
+        let blocked = !self_elevated() && process_elevated(h).unwrap_or(true);
         CloseHandle(h);
         if ok == 0 {
-            return String::new();
+            return (String::new(), blocked);
         }
         let path = String::from_utf16_lossy(&buf[..len as usize]);
-        path.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase()
+        let exe = path.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase();
+        (exe, blocked)
     }
+}
+
+/// `Some(true)` if the process token is elevated; `None` if it can't be read.
+unsafe fn process_elevated(process: HANDLE) -> Option<bool> {
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+    };
+    let mut token: HANDLE = null_mut();
+    if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
+        return None;
+    }
+    let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+    let mut len = 0u32;
+    let ok = GetTokenInformation(
+        token,
+        TokenElevation,
+        &mut elevation as *mut TOKEN_ELEVATION as *mut core::ffi::c_void,
+        std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+        &mut len,
+    );
+    CloseHandle(token);
+    (ok != 0).then_some(elevation.TokenIsElevated != 0)
+}
+
+fn self_elevated() -> bool {
+    use std::sync::OnceLock;
+    static SELF: OnceLock<bool> = OnceLock::new();
+    *SELF.get_or_init(|| unsafe { process_elevated(GetCurrentProcess()).unwrap_or(false) })
 }
 
 unsafe extern "system" fn foreground_proc(
@@ -359,14 +403,19 @@ unsafe extern "system" fn foreground_proc(
     _thread: u32,
     _time: u32,
 ) {
-    let exe = exe_name(hwnd);
-    if exe.is_empty() || exe == "tbitkey.exe" {
+    let (exe, blocked) = window_process(hwnd);
+    if exe == "tbitkey.exe" {
         return;
     }
     APP.with(|cell| {
         if let Ok(mut g) = cell.try_borrow_mut() {
             if let Some(app) = g.as_mut() {
-                app.app_activated(exe);
+                app.blocked = blocked;
+                if exe.is_empty() {
+                    app.engine.reset();
+                } else {
+                    app.app_activated(exe);
+                }
             }
         }
     });

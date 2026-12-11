@@ -13,8 +13,10 @@ final class Updater: ObservableObject {
 
     static let feed: URL? = (Bundle.main.infoDictionary?["TBKUpdateFeed"] as? String)
         .flatMap { $0.isEmpty ? nil : URL(string: $0) }
+    /// Full version including any pre-release suffix (1.0.0-rc.1).
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? Engine.version
+        let info = Bundle.main.infoDictionary
+        return info?["TBKVersion"] as? String ?? info?["CFBundleShortVersionString"] as? String ?? Engine.version
     }
 
     private var timer: Timer?
