@@ -1,6 +1,7 @@
 <!--
   TBitKey per-user MSI (WiX Toolset v5). No admin rights needed: installs to
   %LOCALAPPDATA%\Programs\TBitKey with a Start menu shortcut.
+  Strings stay ASCII: the MSI database uses code page 1252.
 
     wix extension add -g WixToolset.Util.wixext/5.0.2
     wix build windows\installer\TBitKey.wxs -arch x64 -ext WixToolset.Util.wixext ^
@@ -15,7 +16,7 @@
            UpgradeCode="53749548-FBD9-4FB1-89F8-F84ACB3D72CD"
            Scope="perUser"
            Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of TBitKey is already installed. / Máy đã có phiên bản TBitKey mới hơn." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of TBitKey is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="TBitKey.ico" SourceFile="$(sys.SOURCEFILEDIR)..\res\TBitKey.ico" />
@@ -23,19 +24,26 @@
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://www.gnu.org/licenses/gpl-3.0.html" />
 
-    <!-- Per-user packages resolve this to %LOCALAPPDATA%\Programs. -->
-    <StandardDirectory Id="ProgramFiles6432Folder">
-      <Directory Id="INSTALLFOLDER" Name="TBitKey" />
+    <!-- %LOCALAPPDATA%\Programs\TBitKey: writable without admin rights. -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="TBitKey" />
+      </Directory>
     </StandardDirectory>
 
     <Feature Id="Main" Title="TBitKey">
+      <!-- Files in the user profile need an HKCU key path (ICE38) and
+           RemoveFolder for the folders they create (ICE64). -->
       <Component Id="App" Directory="INSTALLFOLDER">
-        <File Id="TBitKeyExe" Source="$(var.ExePath)" Name="TBitKey.exe" KeyPath="yes" />
+        <File Id="TBitKeyExe" Source="$(var.ExePath)" Name="TBitKey.exe" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\TBitKey" Name="app" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="StartMenu" Directory="ProgramMenuFolder">
-        <Shortcut Id="StartMenuShortcut" Name="TBitKey" Description="Vietnamese input method / Bộ gõ tiếng Việt"
+        <Shortcut Id="StartMenuShortcut" Name="TBitKey" Description="Vietnamese input method"
                   Target="[INSTALLFOLDER]TBitKey.exe" WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKCU" Key="Software\TBitKey" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\TBitKey" Name="shortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </Feature>
 
