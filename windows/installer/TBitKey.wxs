@@ -34,7 +34,7 @@
     <Feature Id="Main" Title="TBitKey">
       <!-- Files in the user profile need an HKCU key path (ICE38) and
            RemoveFolder for the folders they create (ICE64). -->
-      <Component Id="App" Directory="INSTALLFOLDER">
+      <Component Id="App" Directory="INSTALLFOLDER" Guid="2D2F1F2F-D1B8-42B0-9B16-FECDAE715C82">
         <File Id="TBitKeyExe" Source="$(var.ExePath)" Name="TBitKey.exe" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
