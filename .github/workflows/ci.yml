@@ -47,6 +47,7 @@ jobs:
   windows-app:
     name: Windows app (${{ matrix.target }})
     strategy:
+      fail-fast: false
       matrix:
         target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
     runs-on: windows-latest
@@ -57,13 +58,11 @@ jobs:
           targets: ${{ matrix.target }}
       - run: cargo build --release -p tbitkey-win --target ${{ matrix.target }}
       - name: Build MSI (checks the installer source)
-        if: matrix.target == 'x86_64-pc-windows-msvc'
         shell: pwsh
         run: |
-          dotnet tool install --global wix --version 5.0.2
-          wix extension add -g WixToolset.Util.wixext/5.0.2
-          wix build windows\installer\TBitKey.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Version=0.0.0 -d ExePath=target\x86_64-pc-windows-msvc\release\TBitKey.exe -o target\TBitKey-ci.msi
+          $arch = if ('${{ matrix.target }}' -like 'aarch64*') { 'arm64' } else { 'x64' }
+          windows\installer\build-msi.ps1 -Version 0.0.0 -Arch $arch `
+            -Exe target\${{ matrix.target }}\release\TBitKey.exe -Out target\TBitKey-ci-$arch.msi
       - uses: actions/upload-artifact@v4
         with:
           name: TBitKey-Windows-${{ matrix.target }}
