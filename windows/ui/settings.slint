@@ -54,6 +54,7 @@ export global Cfg {
     callback remove-app(int);
 
     in property <string> version;
+    in property <image> logo;
     in-out property <bool> check-updates;
     in property <bool> update-supported;
     in property <bool> update-checking;
@@ -349,24 +350,7 @@ component AboutPage inherits VerticalLayout {
     spacing: 10px;
     HorizontalLayout {
         alignment: center;
-        // Same artwork as the app icon: gradient tile, white keycap, "T" with an acute mark.
-        Rectangle {
-            width: 88px;
-            height: 88px;
-            border-radius: 20px;
-            background: @linear-gradient(135deg, #2663eb 0%, #7340db 100%);
-            Rectangle {
-                width: 58px;
-                height: 58px;
-                border-radius: 12px;
-                background: white;
-                drop-shadow-blur: 6px;
-                drop-shadow-color: #00000040;
-                drop-shadow-offset-y: 2px;
-                Text { text: "T"; color: #29388c; font-size: 38px; font-weight: 800; }
-                Text { x: 34px; y: 2px; text: "´"; color: #fa7329; font-size: 30px; font-weight: 800; }
-            }
-        }
+        Image { source: Cfg.logo; width: 112px; height: 112px; }
     }
     Text { text: "TBitKey"; font-size: 28px; font-weight: 600; horizontal-alignment: center; }
     Text { text: Tr.t("app.tagline", Tr.rev); horizontal-alignment: center; color: Palette.foreground.transparentize(0.35); }
@@ -423,13 +407,7 @@ export component SettingsWindow inherits Window {
                     padding: 8px;
                     padding-bottom: 14px;
                     spacing: 10px;
-                    Rectangle {
-                        width: 30px;
-                        height: 30px;
-                        border-radius: 8px;
-                        background: @linear-gradient(135deg, #2663eb 0%, #7340db 100%);
-                        Text { text: "T"; color: white; font-size: 17px; font-weight: 800; }
-                    }
+                    Image { source: Cfg.logo; width: 32px; height: 32px; }
                     Text { text: "TBitKey"; font-size: 17px; font-weight: 600; vertical-alignment: center; }
                 }
                 for key[i] in [

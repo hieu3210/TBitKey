@@ -62,6 +62,7 @@ final class AppController: ObservableObject {
         engine.setMacros(settings.macros)
         hook.hotkey = settings.hotkey
         hook.browserFix = settings.browserFix && Self.browsers.contains(currentApp ?? "")
+        hook.timing = Self.terminals.contains(currentApp ?? "") ? .terminal : .standard
         engine.enabled = settings.enabled && !isExcluded(currentApp)
         objectWillChange.send()
     }
@@ -83,6 +84,14 @@ final class AppController: ObservableObject {
         "org.mozilla.firefoxdeveloperedition", "com.microsoft.edgemac", "com.brave.Browser",
         "company.thebrowser.Browser", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
         "com.coccoc.Coccoc", "ru.yandex.desktop.yandex-browser", "app.zen-browser.zen",
+    ]
+
+    /// Terminals read keys as a byte stream and need longer pauses between the
+    /// Backspaces and the new text (list from XKey).
+    static let terminals: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "io.alacritty", "com.mitchellh.ghostty",
+        "net.kovidgoyal.kitty", "com.github.wez.wezterm", "com.raphaelamorim.rio", "dev.warp.Warp-Stable",
+        "co.zeit.hyper", "org.tabby", "com.termius-dmg.mac",
     ]
 
     private func isExcluded(_ bundleId: String?) -> Bool {

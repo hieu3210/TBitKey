@@ -127,9 +127,19 @@ fn load(ui: &SettingsWindow) {
         },
     );
     cfg.set_version(l.t1("about.version", env!("CARGO_PKG_VERSION")).into());
+    cfg.set_logo(logo());
     cfg.set_check_updates(s.check_updates);
     load_update_status(ui, l);
     update_sample(ui);
+}
+
+/// The TBit chip (192×192 premultiplied RGBA from tools/icon/make-icons.swift).
+fn logo() -> slint::Image {
+    const SIZE: u32 = 192;
+    static RAW: &[u8] = include_bytes!("../../res/about.rgba");
+    let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(SIZE, SIZE);
+    buf.make_mut_bytes().copy_from_slice(RAW);
+    slint::Image::from_rgba8_premultiplied(buf)
 }
 
 fn load_update_status(ui: &SettingsWindow, l: Lang) {

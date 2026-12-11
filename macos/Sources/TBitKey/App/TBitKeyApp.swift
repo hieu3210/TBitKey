@@ -8,6 +8,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+enum StatusIcon {
+    private static func load(_ name: String) -> NSImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.size = NSSize(width: 19, height: 19) // 44 px artwork, crisp on Retina
+        image.isTemplate = false
+        return image
+    }
+    private static let vietnamese = load("StatusV")
+    private static let english = load("StatusE")
+    static func image(vietnamese on: Bool) -> NSImage? { on ? vietnamese : english }
+}
+
 @main
 struct TBitKeyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -21,8 +34,12 @@ struct TBitKeyApp: App {
                 .environmentObject(app.settings)
                 .environmentObject(l10n)
         } label: {
-            // "V" for Vietnamese, "E" for English, like classic Vietnamese keyboards.
-            Text(app.isVietnamese ? "V" : "E").font(.system(size: 13, weight: .bold, design: .rounded))
+            // The TBit chip with "V" (Vietnamese) or "E" (English); text if the image is missing.
+            if let icon = StatusIcon.image(vietnamese: app.isVietnamese) {
+                Image(nsImage: icon)
+            } else {
+                Text(app.isVietnamese ? "V" : "E").font(.system(size: 13, weight: .bold, design: .rounded))
+            }
         }
         .menuBarExtraStyle(.menu)
 

@@ -18,10 +18,28 @@ final class KeyboardHook {
     private var runLoop: CFRunLoop?
     private let source = CGEventSource(stateID: .privateState)
 
+    /// Pauses (µs) while replacing text: after each Backspace, between the
+    /// Backspaces and the new text, and after the text. Posting everything back to
+    /// back lets some apps apply a Backspace after the text that follows it
+    /// (WebKit, Electron, terminals), which deletes the wrong characters.
+    /// Values follow XKey's tuned defaults.
+    struct Timing: Equatable {
+        var backspace: useconds_t
+        var wait: useconds_t
+        var text: useconds_t
+        static let standard = Timing(backspace: 1000, wait: 3000, text: 1500)
+        static let terminal = Timing(backspace: 8000, wait: 25000, text: 8000)
+    }
+
     // Written on the main thread, read on the tap thread.
     private let configLock = NSLock()
     private var _hotkey: Hotkey = .ctrlShift
     private var _browserFix = false
+    private var _timing = Timing.standard
+    var timing: Timing {
+        get { configLock.lock(); defer { configLock.unlock() }; return _timing }
+        set { configLock.lock(); _timing = newValue; configLock.unlock() }
+    }
     var hotkey: Hotkey {
         get { configLock.lock(); defer { configLock.unlock() }; return _hotkey }
         set { configLock.lock(); _hotkey = newValue; configLock.unlock() }
@@ -38,6 +56,13 @@ final class KeyboardHook {
     private var hotkeyArmed = false
     /// Modifiers seen in the last flagsChanged event (tap thread only).
     private var lastMods: CGEventFlags = []
+    /// Physical keys currently held down (tap thread only).
+    private var heldKeys = Set<Int64>()
+    /// Keys used to carry Unicode text (A, B, F). The first one not physically
+    /// held is used: if it were held, macOS would treat our event as a repeat of
+    /// that key and press-and-hold (the accent menu) could swallow the text.
+    /// Letters are never dead keys, so this also works with US International etc.
+    private static let carrierKeys: [CGKeyCode] = [0, 11, 3]
 
     init(engine: Engine) {
         self.engine = engine
@@ -81,8 +106,8 @@ final class KeyboardHook {
 
     private func createTap() -> CFMachPort? {
         let mask: CGEventMask =
-            (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue) |
-            (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) |
+            (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
+            (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) |
             (1 << CGEventType.otherMouseDown.rawValue)
         let me = Unmanaged.passUnretained(self).toOpaque()
         return CGEvent.tapCreate(
@@ -109,6 +134,7 @@ final class KeyboardHook {
     private func handle(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            heldKeys.removeAll() // key-ups may have been missed
             // Keys typed while the tap was off never reached the engine, so its
             // idea of the current word is stale: start over instead of deleting
             // characters that are not part of the word.
@@ -122,6 +148,11 @@ final class KeyboardHook {
         case .flagsChanged:
             handleFlags(event)
             return Unmanaged.passUnretained(event)
+        case .keyUp:
+            if event.getIntegerValueField(.eventSourceUserData) != Self.marker {
+                heldKeys.remove(event.getIntegerValueField(.keyboardEventKeycode))
+            }
+            return Unmanaged.passUnretained(event)
         case .keyDown:
             break
         default:
@@ -132,6 +163,7 @@ final class KeyboardHook {
             return Unmanaged.passUnretained(event)
         }
         hotkeyArmed = false
+        heldKeys.insert(event.getIntegerValueField(.keyboardEventKeycode))
 
         let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
@@ -183,9 +215,19 @@ final class KeyboardHook {
             // later time; keeping our events earlier preserves the order for apps
             // that sort or drop key events by timestamp.
             var stamp = event.timestamp
-            if fix { postText("\u{202F}", proxy: proxy, stamp: &stamp) }
-            for _ in 0..<count { postKey(CGKeyCode(kVK_Delete), proxy: proxy, stamp: &stamp) }
+            let pause = timing
+            if fix {
+                postText("\u{202F}", proxy: proxy, stamp: &stamp)
+                usleep(1000)
+            }
+            for _ in 0..<count {
+                postKey(CGKeyCode(kVK_Delete), proxy: proxy, stamp: &stamp)
+                usleep(pause.backspace)
+            }
+            if count > 0 { usleep(pause.wait) }
             postText(text, proxy: proxy, stamp: &stamp)
+            // Let the app take the text before the next real key is released to it.
+            if count > 0 { usleep(pause.text) }
             return nil
         }
     }
@@ -202,6 +244,7 @@ final class KeyboardHook {
 
     private func postText(_ text: String, proxy: CGEventTapProxy, stamp: inout CGEventTimestamp) {
         let units = Array(text.utf16)
+        let carrier = Self.carrierKeys.first { !heldKeys.contains(Int64($0)) } ?? Self.carrierKeys[0]
         var i = 0
         while i < units.count {
             // Do not split a surrogate pair across events.
@@ -209,7 +252,7 @@ final class KeyboardHook {
             if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end -= 1 }
             var chunk = Array(units[i..<end])
             for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
+                guard let e = CGEvent(keyboardEventSource: source, virtualKey: carrier, keyDown: down) else { continue }
                 e.flags = []
                 e.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
                 stamp &+= 1

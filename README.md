@@ -62,7 +62,7 @@ Ký số chỉ chạy khi repository có các secret sau:
 
 Thiếu secret thì bản build vẫn được tạo nhưng không ký. Khi đó macOS Gatekeeper và Windows SmartScreen sẽ cảnh báo lúc mở.
 
-Icon được vẽ bằng [tools/icon/make-icons.swift](tools/icon/make-icons.swift), tạo ra `AppIcon.icns` và `TBitKey.ico`.
+Mọi icon (ứng dụng, menu bar/khay hệ thống có chữ V/E, logo trong Cài đặt) được tạo từ ảnh chip TBit [tools/icon/tbit-source.png](tools/icon/tbit-source.png) bằng [tools/icon/make-icons.swift](tools/icon/make-icons.swift).
 
 ### Cấu hình
 macOS và Windows dùng chung định dạng ([shared/config-schema.json](shared/config-schema.json)):

@@ -153,9 +153,11 @@ fn send(backspaces: usize, text: &str, browser_fix: bool) {
         inputs.push(key(0, 0x202F, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
         backspaces += 1;
     }
+    // Include Backspace's scan code (0x0E): apps that read scan codes
+    // (remote desktops, games, some Electron apps) ignore a bare virtual key.
     for _ in 0..backspaces {
-        inputs.push(key(VK_BACK, 0, 0));
-        inputs.push(key(VK_BACK, 0, KEYEVENTF_KEYUP));
+        inputs.push(key(VK_BACK, 0x0E, 0));
+        inputs.push(key(VK_BACK, 0x0E, KEYEVENTF_KEYUP));
     }
     for unit in text.encode_utf16() {
         inputs.push(key(0, unit, KEYEVENTF_UNICODE));

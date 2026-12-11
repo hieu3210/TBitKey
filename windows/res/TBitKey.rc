@@ -4,6 +4,9 @@
 #define RT_MANIFEST 24
 
 1 ICON "TBitKey.ico"
+// Tray: the TBit chip with V (Vietnamese) or E (English).
+2 ICON "TrayV.ico"
+3 ICON "TrayE.ico"
 1 RT_MANIFEST "TBitKey.exe.manifest"
 
 VS_VERSION_INFO VERSIONINFO

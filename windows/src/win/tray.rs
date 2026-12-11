@@ -7,6 +7,7 @@ use tbitkey_core::{charset, Charset, InputMethod};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::DataExchange::*;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::*;
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::Registry::*;
@@ -92,6 +93,30 @@ pub unsafe fn create_window(hinstance: HINSTANCE) -> HWND {
 }
 
 /// Draws a 32×32 icon with a letter on a rounded colored square.
+/// The TBit chip with V/E from the exe's resources (ids 2 and 3), at the
+/// small-icon size for the current DPI. Falls back to a drawn letter if the
+/// resources are missing (builds made without rc.exe).
+unsafe fn tray_icon(vietnamese: bool) -> HICON {
+    let id: usize = if vietnamese { 2 } else { 3 };
+    let icon = LoadImageW(
+        GetModuleHandleW(null()),
+        id as *const u16,
+        IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON),
+        GetSystemMetrics(SM_CYSMICON),
+        LR_DEFAULTCOLOR,
+    ) as HICON;
+    if !icon.is_null() {
+        return icon;
+    }
+    // BGR colors: Vietnamese teal, English gray.
+    if vietnamese {
+        letter_icon("V", 0x00C0_9020)
+    } else {
+        letter_icon("E", 0x0070_7070)
+    }
+}
+
 unsafe fn letter_icon(letter: &str, color: u32) -> HICON {
     const S: i32 = 32;
     let screen = GetDC(null_mut());
@@ -208,12 +233,7 @@ unsafe fn notify(hwnd: HWND, action: NOTIFY_ICON_MESSAGE) {
             format!("TBitKey — {mode} · {method}\n{hint}"),
         )
     });
-    // BGR colors: Vietnamese red, English gray.
-    let icon = if enabled {
-        letter_icon("V", 0x0030_30D0)
-    } else {
-        letter_icon("E", 0x0070_7070)
-    };
+    let icon = tray_icon(enabled);
     let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
     nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
     nid.hWnd = hwnd;
