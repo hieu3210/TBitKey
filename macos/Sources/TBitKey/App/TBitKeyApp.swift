@@ -10,9 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 enum StatusIcon {
     private static func load(_ name: String) -> NSImage? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
-              let image = NSImage(contentsOf: url) else { return nil }
-        image.size = NSSize(width: 19, height: 19) // 44 px artwork, crisp on Retina
+        // StatusX.png (18 px) + StatusX@2x.png (36 px): drawn pixel-exact for 1x and Retina.
+        guard let image = Bundle.main.image(forResource: name) else { return nil }
+        image.size = NSSize(width: 18, height: 18)
         image.isTemplate = false
         return image
     }

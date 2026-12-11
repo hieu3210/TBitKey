@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="tools/icon/tbit-source.png" width="128" alt="TBitKey">
+  <img src="docs/images/icon.png" width="128" alt="TBitKey">
 </p>
 
 <h1 align="center">TBitKey</h1>
