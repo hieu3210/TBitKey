@@ -3,7 +3,7 @@ resolver = "2"
 members = ["core", "cli", "windows"]
 
 [workspace.package]
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["TBitKey contributors"]
