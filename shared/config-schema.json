@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TBitKey configuration",
+  "description": "Shared by macOS (~/Library/Application Support/TBitKey/config.json) and Windows (%APPDATA%\\TBitKey\\config.json). Macros live next to it in macros.txt (key<TAB>value per line).",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "enabled": { "type": "boolean", "default": true },
+    "inputMethod": { "enum": ["telex", "simple-telex", "vni", "viqr"], "default": "telex" },
+    "charset": { "enum": ["unicode", "unicode-composite", "tcvn3", "vni-windows", "viqr"], "default": "unicode" },
+    "modernTone": { "type": "boolean", "default": false },
+    "spellCheck": { "type": "boolean", "default": true },
+    "telexBrackets": { "type": "boolean", "default": false },
+    "macroEnabled": { "type": "boolean", "default": true },
+    "language": { "enum": ["system", "vi", "en"], "default": "system" },
+    "hotkey": { "enum": ["ctrl+shift", "alt+shift", "ctrl+space", "alt+z"], "default": "ctrl+shift" },
+    "launchAtLogin": { "type": "boolean", "default": false },
+    "rememberPerApp": { "type": "boolean", "default": true },
+    "excludedApps": { "type": "array", "items": { "type": "string" }, "description": "Bundle ids (macOS) or exe names (Windows) that always use English." },
+    "appStates": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Last Vietnamese on/off per app." }
+  },
+  "additionalProperties": true
+}

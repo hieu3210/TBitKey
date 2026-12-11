@@ -1,0 +1,359 @@
+//! The typing engine. Platform layers feed it keystrokes and apply what it
+//! returns: either let the key through, or delete `backspaces` characters and
+//! type `text` instead.
+//!
+//! Design: the engine keeps the raw keys of the current word and re-renders
+//! the whole word on every key. That makes free tone placement, undo
+//! (`ss`, `aaa`, `ww`) and English restore simple and always consistent.
+
+use crate::charset::{encode, Charset};
+use crate::input_method::{apply_key, InputMethod};
+use crate::letter::decompose;
+use crate::letter::{Mark, Tone};
+use crate::macros::MacroTable;
+use crate::syllable::Syllable;
+
+/// Longest word the engine treats as Vietnamese; longer words are left as typed.
+const MAX_WORD: usize = 24;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub input_method: InputMethod,
+    pub charset: Charset,
+    /// New tone placement: hoà, thuỷ, khoẻ (instead of hòa, thủy, khỏe).
+    pub modern_tone: bool,
+    /// Leave words that cannot be Vietnamese as typed (English restore).
+    pub spell_check: bool,
+    /// Telex `[` → ơ, `]` → ư.
+    pub telex_brackets: bool,
+    pub macro_enabled: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            input_method: InputMethod::Telex,
+            charset: Charset::Unicode,
+            modern_tone: false,
+            spell_check: true,
+            telex_brackets: false,
+            macro_enabled: false,
+        }
+    }
+}
+
+/// What the platform must do with a keystroke.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// Let the key reach the app unchanged.
+    PassThrough,
+    /// Swallow the key; send `backspaces` × Backspace, then type `text`.
+    Replace { backspaces: usize, text: String },
+}
+
+#[derive(Debug, Default)]
+pub struct Engine {
+    pub config: Config,
+    pub macros: MacroTable,
+    enabled: bool,
+    raw: Vec<char>,
+    /// Unicode form of what is on screen for the current word.
+    logical: String,
+    /// What was actually sent (in the output charset).
+    shown: String,
+    /// (raw length, logical text) after each key: used for backspace.
+    history: Vec<(usize, String)>,
+    syl: Syllable,
+}
+
+impl Engine {
+    pub fn new(config: Config) -> Self {
+        Engine {
+            config,
+            enabled: true,
+            ..Default::default()
+        }
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn set_enabled(&mut self, on: bool) {
+        self.enabled = on;
+        self.reset();
+    }
+
+    pub fn toggle(&mut self) -> bool {
+        self.set_enabled(!self.enabled);
+        self.enabled
+    }
+
+    /// Forget the current word (call on mouse click, arrow keys, focus change,
+    /// shortcuts with Cmd/Ctrl/Alt …).
+    pub fn reset(&mut self) {
+        self.raw.clear();
+        self.logical.clear();
+        self.shown.clear();
+        self.history.clear();
+    }
+
+    /// The current word as Unicode text.
+    pub fn current_word(&self) -> &str {
+        &self.logical
+    }
+
+    /// Handles a typed character.
+    pub fn process_char(&mut self, key: char) -> Output {
+        if !self.enabled {
+            return Output::PassThrough;
+        }
+        let has_vowel = self
+            .logical
+            .chars()
+            .any(|c| crate::letter::is_vowel(decompose(c).base));
+        if self
+            .config
+            .input_method
+            .is_word_key(key, has_vowel, self.config.telex_brackets)
+        {
+            self.raw.push(key);
+            let logical = self.render_raw();
+            self.history.push((self.raw.len(), logical.clone()));
+            self.show(logical, Some(key))
+        } else {
+            let out = self.word_break(key);
+            self.reset();
+            out
+        }
+    }
+
+    /// Handles Backspace.
+    pub fn process_backspace(&mut self) -> Output {
+        if !self.enabled || self.logical.is_empty() {
+            self.reset();
+            return Output::PassThrough;
+        }
+        let mut target = self.logical.clone();
+        target.pop();
+        if target.is_empty() {
+            let out = self.diff_to("");
+            self.reset();
+            return out;
+        }
+        // Prefer an earlier state that showed exactly `target`.
+        self.history.pop();
+        while let Some((len, text)) = self.history.last() {
+            if *text == target {
+                self.raw.truncate(*len);
+                return self.show(target, None);
+            }
+            self.history.pop();
+        }
+        // Otherwise rebuild raw keys that type `target`.
+        self.raw = to_raw(&target, self.config.input_method);
+        let rendered = self.render_raw();
+        let logical = if strip_tones(&rendered) == strip_tones(&target) {
+            // Same letters; the tone may move to its proper place (hoàn → hòa).
+            rendered
+        } else {
+            self.raw = target.chars().collect();
+            target
+        };
+        self.history.push((self.raw.len(), logical.clone()));
+        self.show(logical, None)
+    }
+
+    fn word_break(&mut self, key: char) -> Output {
+        if !self.config.macro_enabled || self.logical.is_empty() {
+            return Output::PassThrough;
+        }
+        let raw: String = self.raw.iter().collect();
+        let exp = self
+            .macros
+            .expand(&self.logical)
+            .or_else(|| self.macros.expand(&raw));
+        match exp {
+            Some(e) => {
+                let mut text = encode(&e, self.config.charset);
+                text.push(key);
+                Output::Replace {
+                    backspaces: self.shown.chars().count(),
+                    text,
+                }
+            }
+            None => Output::PassThrough,
+        }
+    }
+
+    /// Renders the raw keys of the current word.
+    fn render_raw(&mut self) -> String {
+        let cfg = &self.config;
+        if self.raw.len() > MAX_WORD {
+            return self.raw.iter().collect();
+        }
+        self.syl.clear();
+        for &k in &self.raw {
+            apply_key(&mut self.syl, k, cfg.input_method, cfg.telex_brackets);
+            // After an explicit undo (ss, aaa, a11 …) the user wants literal
+            // text, so the word is no longer checked.
+            if cfg.spell_check && self.syl.locks == 0 && !self.syl.is_plausible() {
+                return self.raw.iter().collect();
+            }
+        }
+        let mut s = String::with_capacity(self.raw.len() * 3);
+        self.syl.render_into(cfg.modern_tone, &mut s);
+        s
+    }
+
+    fn show(&mut self, logical: String, key: Option<char>) -> Output {
+        let encoded = encode(&logical, self.config.charset);
+        let out = diff(&self.shown, &encoded);
+        self.logical = logical;
+        self.shown = encoded;
+        passthrough_if_plain(out, key)
+    }
+
+    fn diff_to(&mut self, target: &str) -> Output {
+        let encoded = encode(target, self.config.charset);
+        let out = diff(&self.shown, &encoded);
+        passthrough_if_plain(out, None)
+    }
+}
+
+/// When the edit is exactly what the key would do on its own (type the key,
+/// or delete one character for Backspace), let the app handle the key.
+fn passthrough_if_plain(out: Output, key: Option<char>) -> Output {
+    match (&out, key) {
+        (
+            Output::Replace {
+                backspaces: 0,
+                text,
+            },
+            Some(k),
+        ) if text.chars().count() == 1 && text.starts_with(k) => Output::PassThrough,
+        (
+            Output::Replace {
+                backspaces: 1,
+                text,
+            },
+            None,
+        ) if text.is_empty() => Output::PassThrough,
+        _ => out,
+    }
+}
+
+/// Edit that turns `old` into `new`: delete the differing tail, type the new tail.
+fn diff(old: &str, new: &str) -> Output {
+    let common = old
+        .chars()
+        .zip(new.chars())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let backspaces = old.chars().count() - common;
+    let text: String = new.chars().skip(common).collect();
+    Output::Replace { backspaces, text }
+}
+
+fn strip_tones(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            let p = decompose(c);
+            crate::letter::compose_case(p.base, p.mark, Tone::None, p.upper)
+        })
+        .collect()
+}
+
+/// Keys that type `word` with `method` (used to rebuild state on backspace).
+pub fn to_raw(word: &str, method: InputMethod) -> Vec<char> {
+    let mut keys = Vec::with_capacity(word.len() * 2);
+    let mut tone = Tone::None;
+    let telex = matches!(method, InputMethod::Telex | InputMethod::SimpleTelex);
+    let mut prev: Option<crate::letter::Parts> = None;
+    for c in word.chars() {
+        let p = decompose(c);
+        let base = if p.upper {
+            p.base.to_ascii_uppercase()
+        } else {
+            p.base
+        };
+        keys.push(base);
+        // Telex: a plain "oo"/"aa"/"ee" is typed as "ooo" (the third key undoes ô).
+        if telex
+            && p.mark == Mark::None
+            && matches!(p.base, 'a' | 'e' | 'o')
+            && prev.is_some_and(|q| q.base == p.base && q.mark == Mark::None)
+        {
+            keys.push(base);
+        }
+        prev = Some(p);
+        let m = match (method, p.mark) {
+            (_, Mark::None) => None,
+            (InputMethod::Vni, Mark::Circumflex) => Some('6'),
+            (InputMethod::Vni, Mark::Horn) => Some('7'),
+            (InputMethod::Vni, Mark::Breve) => Some('8'),
+            (InputMethod::Vni, Mark::Stroke) => Some('9'),
+            (InputMethod::Viqr, Mark::Circumflex) => Some('^'),
+            (InputMethod::Viqr, Mark::Horn) => Some('+'),
+            (InputMethod::Viqr, Mark::Breve) => Some('('),
+            (InputMethod::Viqr, Mark::Stroke) => Some('d'),
+            (_, Mark::Circumflex) | (_, Mark::Stroke) => Some(p.base),
+            (_, Mark::Horn) | (_, Mark::Breve) => Some('w'),
+        };
+        if let Some(m) = m {
+            keys.push(m);
+        }
+        if p.tone != Tone::None {
+            tone = p.tone;
+        }
+    }
+    if tone != Tone::None {
+        keys.push(match (method, tone) {
+            (InputMethod::Vni, Tone::Acute) => '1',
+            (InputMethod::Vni, Tone::Grave) => '2',
+            (InputMethod::Vni, Tone::Hook) => '3',
+            (InputMethod::Vni, Tone::Tilde) => '4',
+            (InputMethod::Vni, _) => '5',
+            (InputMethod::Viqr, Tone::Acute) => '\'',
+            (InputMethod::Viqr, Tone::Grave) => '`',
+            (InputMethod::Viqr, Tone::Hook) => '?',
+            (InputMethod::Viqr, Tone::Tilde) => '~',
+            (InputMethod::Viqr, _) => '.',
+            (_, Tone::Acute) => 's',
+            (_, Tone::Grave) => 'f',
+            (_, Tone::Hook) => 'r',
+            (_, Tone::Tilde) => 'x',
+            _ => 'j',
+        });
+    }
+    keys
+}
+
+/// Types `input` through a fresh engine and returns the resulting text.
+/// Handy for tests, the CLI and the "Gõ thử" (try it) box in the UI.
+pub fn type_text(input: &str, config: &Config) -> String {
+    let mut e = Engine::new(config.clone());
+    let mut screen: Vec<char> = Vec::new();
+    for ch in input.chars() {
+        let out = if ch == '\u{8}' {
+            e.process_backspace()
+        } else {
+            e.process_char(ch)
+        };
+        match out {
+            Output::PassThrough => {
+                if ch == '\u{8}' {
+                    screen.pop();
+                } else {
+                    screen.push(ch);
+                }
+            }
+            Output::Replace { backspaces, text } => {
+                let n = screen.len().saturating_sub(backspaces);
+                screen.truncate(n);
+                screen.extend(text.chars());
+            }
+        }
+    }
+    screen.into_iter().collect()
+}

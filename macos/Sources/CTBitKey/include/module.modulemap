@@ -1,0 +1,4 @@
+module CTBitKey {
+    header "tbitkey.h"
+    export *
+}

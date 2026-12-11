@@ -1,0 +1,13 @@
+[package]
+name = "tbitkey-core"
+description = "Vietnamese input engine (Telex, VNI, VIQR) and charset converter for TBitKey"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "tbitkey_core"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]

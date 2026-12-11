@@ -1,0 +1,6 @@
+/target
+.DS_Store
+*.xcuserstate
+xcuserdata/
+macos/.build/
+macos/build/

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>TBitKey</string>
+    <key>CFBundleDisplayName</key><string>TBitKey</string>
+    <key>CFBundleIdentifier</key><string>app.tbitkey.mac</string>
+    <key>CFBundleExecutable</key><string>TBitKey</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+    <key>CFBundleVersion</key><string>__BUILD__</string>
+    <key>CFBundleDevelopmentRegion</key><string>vi</string>
+    <key>CFBundleLocalizations</key><array><string>vi</string><string>en</string></array>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSUIElement</key><true/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHumanReadableCopyright</key><string>TBitKey · GPL-3.0-or-later</string>
+</dict>
+</plist>

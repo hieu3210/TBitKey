@@ -1,0 +1,44 @@
+#!/bin/sh
+# Builds TBitKey.app without Xcode or SwiftPM: Rust core + swiftc.
+#   ./build.sh            release build for this Mac's architecture
+#   ./build.sh universal  arm64 + x86_64 (needs: rustup target add x86_64-apple-darwin aarch64-apple-darwin)
+set -eu
+cd "$(dirname "$0")"
+ROOT=$(cd .. && pwd)
+OUT="$ROOT/target/macos"
+APP="$OUT/TBitKey.app"
+CARGO=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
+VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)
+MIN_OS=13.0
+
+if [ "${1:-}" = "universal" ]; then ARCHS="arm64 x86_64"; else ARCHS=$(uname -m); fi
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/i18n" "$OUT/obj"
+
+BINS=""
+for ARCH in $ARCHS; do
+    case $ARCH in arm64) RT=aarch64-apple-darwin ;; x86_64) RT=x86_64-apple-darwin ;; esac
+    echo "==> Rust core ($RT)"
+    MACOSX_DEPLOYMENT_TARGET=$MIN_OS "$CARGO" build --release -p tbitkey-core --target "$RT" \
+        --manifest-path "$ROOT/Cargo.toml" -q
+    echo "==> Swift app ($ARCH)"
+    swiftc -O -swift-version 5 -parse-as-library \
+        -target "$ARCH-apple-macos$MIN_OS" \
+        -module-name TBitKey \
+        -I Sources/CTBitKey/include \
+        -L "$ROOT/target/$RT/release" -ltbitkey_core \
+        $(find Sources/TBitKey -name '*.swift') \
+        -o "$OUT/obj/TBitKey-$ARCH"
+    BINS="$BINS $OUT/obj/TBitKey-$ARCH"
+done
+
+# shellcheck disable=SC2086
+lipo -create $BINS -output "$APP/Contents/MacOS/TBitKey"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" Resources/Info.plist > "$APP/Contents/Info.plist"
+cp "$ROOT"/shared/i18n/*.json "$APP/Contents/Resources/i18n/"
+[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+
+# Ad-hoc signature for local use. For distribution: Developer ID + notarization.
+codesign --force --deep --sign "${SIGN_IDENTITY:--}" "$APP"
+echo "==> $APP ($(du -sh "$APP" | cut -f1))"
