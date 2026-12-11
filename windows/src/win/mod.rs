@@ -1,6 +1,7 @@
 //! Win32 side: low-level keyboard/mouse hooks, SendInput, foreground-app
 //! tracking and the tray icon. Everything runs on the main thread's message loop.
 
+mod settings;
 mod tray;
 
 use crate::config::Settings;
@@ -15,6 +16,20 @@ use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+/// Browsers whose address bar auto-completes while typing.
+const BROWSERS: [&str; 10] = [
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "brave.exe",
+    "opera.exe",
+    "vivaldi.exe",
+    "browser.exe",
+    "coccoc.exe",
+    "arc.exe",
+    "zen.exe",
+];
 
 /// Marks input we inject so the hook lets it through ("TBKY").
 const MARKER: usize = 0x5442_4B59;
@@ -115,7 +130,7 @@ fn key_down(vk: u16) -> bool {
     unsafe { GetAsyncKeyState(vk as i32) as u16 & 0x8000 != 0 }
 }
 
-fn send(backspaces: usize, text: &str) {
+fn send(backspaces: usize, text: &str, browser_fix: bool) {
     let mut inputs: Vec<INPUT> = Vec::with_capacity(backspaces * 2 + text.len() * 2);
     let key = |vk: u16, scan: u16, flags: u32| INPUT {
         r#type: INPUT_KEYBOARD,
@@ -129,6 +144,14 @@ fn send(backspaces: usize, text: &str) {
             },
         },
     };
+    let mut backspaces = backspaces;
+    if browser_fix && backspaces > 0 {
+        // A selected inline suggestion is replaced by this character,
+        // which one extra Backspace then removes.
+        inputs.push(key(0, 0x202F, KEYEVENTF_UNICODE));
+        inputs.push(key(0, 0x202F, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+        backspaces += 1;
+    }
     for _ in 0..backspaces {
         inputs.push(key(VK_BACK, 0, 0));
         inputs.push(key(VK_BACK, 0, KEYEVENTF_KEYUP));
@@ -257,7 +280,8 @@ fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
     match out {
         Output::PassThrough => Verdict::Pass,
         Output::Replace { backspaces, text } => {
-            send(backspaces, &text);
+            let fix = app.settings.browser_fix && BROWSERS.contains(&app.current_app.as_str());
+            send(backspaces, &text, fix);
             Verdict::Swallow
         }
     }
@@ -350,6 +374,10 @@ pub fn run() {
             return;
         }
 
+        // Crisp tray menu and settings window on high-DPI screens.
+        windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
         let hinstance = GetModuleHandleW(null_mut());
         let settings = Settings::load();
         settings.save(); // write defaults on first run
@@ -379,6 +407,11 @@ pub fn run() {
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            // The settings window runs its own (nested) event loop, started
+            // here rather than inside a window procedure.
+            if settings::take_open_request() {
+                settings::open();
+            }
         }
 
         windows_sys::Win32::UI::Accessibility::UnhookWinEvent(fg);

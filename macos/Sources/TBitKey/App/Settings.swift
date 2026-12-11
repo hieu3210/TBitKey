@@ -33,6 +33,7 @@ final class Settings: ObservableObject {
         var modernTone = false
         var spellCheck = true
         var telexBrackets = false
+        var browserFix = true
         var macroEnabled = true
         var language = "system"
         var hotkey: Hotkey = .ctrlShift
@@ -40,6 +41,30 @@ final class Settings: ObservableObject {
         var rememberPerApp = true
         var excludedApps: [String] = []
         var appStates: [String: Bool] = [:]
+
+        init() {}
+
+        /// Missing keys keep their defaults, so older or hand-edited files still load.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func v<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
+            let d = Stored()
+            version = v(.version, d.version)
+            enabled = v(.enabled, d.enabled)
+            inputMethod = v(.inputMethod, d.inputMethod)
+            charset = v(.charset, d.charset)
+            modernTone = v(.modernTone, d.modernTone)
+            spellCheck = v(.spellCheck, d.spellCheck)
+            telexBrackets = v(.telexBrackets, d.telexBrackets)
+            browserFix = v(.browserFix, d.browserFix)
+            macroEnabled = v(.macroEnabled, d.macroEnabled)
+            language = v(.language, d.language)
+            hotkey = v(.hotkey, d.hotkey)
+            launchAtLogin = v(.launchAtLogin, d.launchAtLogin)
+            rememberPerApp = v(.rememberPerApp, d.rememberPerApp)
+            excludedApps = v(.excludedApps, d.excludedApps)
+            appStates = v(.appStates, d.appStates)
+        }
     }
 
     @Published var enabled = true { didSet { changed() } }
@@ -48,6 +73,7 @@ final class Settings: ObservableObject {
     @Published var modernTone = false { didSet { changed() } }
     @Published var spellCheck = true { didSet { changed() } }
     @Published var telexBrackets = false { didSet { changed() } }
+    @Published var browserFix = true { didSet { changed() } }
     @Published var macroEnabled = true { didSet { changed() } }
     @Published var language = "system" { didSet { changed() } }
     @Published var hotkey: Hotkey = .ctrlShift { didSet { changed() } }
@@ -92,6 +118,7 @@ final class Settings: ObservableObject {
         modernTone = s.modernTone
         spellCheck = s.spellCheck
         telexBrackets = s.telexBrackets
+        browserFix = s.browserFix
         macroEnabled = s.macroEnabled
         language = s.language
         hotkey = s.hotkey
@@ -103,10 +130,21 @@ final class Settings: ObservableObject {
     }
 
     func save() {
-        let s = Stored(enabled: enabled, inputMethod: inputMethod, charset: charset, modernTone: modernTone,
-                       spellCheck: spellCheck, telexBrackets: telexBrackets, macroEnabled: macroEnabled,
-                       language: language, hotkey: hotkey, launchAtLogin: launchAtLogin,
-                       rememberPerApp: rememberPerApp, excludedApps: excludedApps, appStates: appStates)
+        var s = Stored()
+        s.enabled = enabled
+        s.inputMethod = inputMethod
+        s.charset = charset
+        s.modernTone = modernTone
+        s.spellCheck = spellCheck
+        s.telexBrackets = telexBrackets
+        s.browserFix = browserFix
+        s.macroEnabled = macroEnabled
+        s.language = language
+        s.hotkey = hotkey
+        s.launchAtLogin = launchAtLogin
+        s.rememberPerApp = rememberPerApp
+        s.excludedApps = excludedApps
+        s.appStates = appStates
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? enc.encode(s) { try? data.write(to: configURL, options: .atomic) }

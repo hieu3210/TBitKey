@@ -132,6 +132,10 @@ struct TypingPage: View {
             if settings.inputMethod == .telex {
                 Toggle(l10n.t("typing.brackets"), isOn: $settings.telexBrackets)
             }
+            Toggle(isOn: $settings.browserFix) {
+                Text(l10n.t("typing.browser_fix"))
+                Text(l10n.t("typing.browser_fix.help"))
+            }
             Section(l10n.t("typing.try")) {
                 TextField(l10n.t("typing.try.placeholder"), text: $ui.sample)
                     .textFieldStyle(.roundedBorder)

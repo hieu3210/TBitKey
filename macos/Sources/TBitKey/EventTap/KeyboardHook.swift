@@ -16,6 +16,8 @@ final class KeyboardHook {
     private let source = CGEventSource(stateID: .privateState)
 
     var hotkey: Hotkey = .ctrlShift
+    /// The frontmost app is a web browser and the address-bar fix is on.
+    var browserFix = false
     /// Called when the switch hotkey is pressed.
     var onToggle: (() -> Void)?
 
@@ -133,7 +135,14 @@ final class KeyboardHook {
         case .passThrough:
             return Unmanaged.passUnretained(event)
         case let .replace(backspaces, text):
-            for _ in 0..<backspaces { postKey(CGKeyCode(kVK_Delete), proxy: proxy) }
+            var count = backspaces
+            if browserFix, backspaces > 0 {
+                // An inline suggestion may be selected after the caret: typing a
+                // character replaces it, and one more Backspace removes that character.
+                postText("\u{202F}", proxy: proxy)
+                count += 1
+            }
+            for _ in 0..<count { postKey(CGKeyCode(kVK_Delete), proxy: proxy) }
             postText(text, proxy: proxy)
             return nil
         }

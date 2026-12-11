@@ -41,7 +41,9 @@ enum {
     TBK_CS_UNICODE_COMPOSITE = 1,
     TBK_CS_TCVN3 = 2,
     TBK_CS_VNI_WINDOWS = 3,
-    TBK_CS_VIQR = 4
+    TBK_CS_VIQR = 4,
+    TBK_CS_VISCII = 5,
+    TBK_CS_CP1258 = 6
 };
 
 /* Options for tbk_set_option */

@@ -57,6 +57,7 @@ final class AppController: ObservableObject {
         engine.apply(settings)
         engine.setMacros(settings.macros)
         hook.hotkey = settings.hotkey
+        hook.browserFix = settings.browserFix && Self.browsers.contains(currentApp ?? "")
         engine.enabled = settings.enabled && !isExcluded(currentApp)
         objectWillChange.send()
     }
@@ -71,6 +72,14 @@ final class AppController: ObservableObject {
         }
         if settings.enabled, isExcluded(currentApp) { engine.enabled = false }
     }
+
+    static let browsers: Set<String> = [
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium",
+        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "org.mozilla.firefox",
+        "org.mozilla.firefoxdeveloperedition", "com.microsoft.edgemac", "com.brave.Browser",
+        "company.thebrowser.Browser", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+        "com.coccoc.Coccoc", "ru.yandex.desktop.yandex-browser", "app.zen-browser.zen",
+    ]
 
     private func isExcluded(_ bundleId: String?) -> Bool {
         guard let id = bundleId else { return false }

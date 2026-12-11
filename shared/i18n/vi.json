@@ -77,5 +77,11 @@
   "common.close": "Đóng",
   "menu.open_config": "Mở thư mục cấu hình và gõ tắt…",
   "menu.reload": "Nạp lại cấu hình",
-  "menu.options": "Tùy chọn"
+  "menu.options": "Tùy chọn",
+  "charset.viscii": "VISCII",
+  "charset.cp1258": "Windows CP1258",
+  "typing.browser_fix": "Sửa lỗi gợi ý trên thanh địa chỉ trình duyệt",
+  "typing.browser_fix.help": "Tránh mất chữ khi trình duyệt tự gợi ý địa chỉ trong lúc gõ dấu.",
+  "settings.window_hint": "Thay đổi được áp dụng ngay.",
+  "about.engine_windows": "Lõi Rust · Giao diện Slint"
 }

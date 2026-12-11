@@ -15,6 +15,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const WM_TBK_TRAY: u32 = WM_APP + 1;
 pub const WM_TBK_REFRESH: u32 = WM_APP + 2;
+pub const WM_TBK_SETTINGS: u32 = WM_APP + 3;
 const TRAY_ID: u32 = 1;
 
 // Menu command ids.
@@ -26,28 +27,32 @@ const CMD_SPELL: usize = 31;
 const CMD_MACRO: usize = 32;
 const CMD_BRACKETS: usize = 33;
 const CMD_PER_APP: usize = 34;
+const CMD_BROWSER: usize = 36;
 const CMD_LOGIN: usize = 35;
 const CMD_LANG: usize = 40; // + 0 system, 1 vi, 2 en
 const CMD_HOTKEY: usize = 50; // + index
 const CMD_CLIPBOARD: usize = 60;
 const CMD_OPEN_DIR: usize = 61;
 const CMD_RELOAD: usize = 62;
+const CMD_SETTINGS: usize = 63;
 const CMD_QUIT: usize = 99;
 
-const METHODS: [(InputMethod, &str); 4] = [
+pub(crate) const METHODS: [(InputMethod, &str); 4] = [
     (InputMethod::Telex, "method.telex"),
     (InputMethod::SimpleTelex, "method.simple_telex"),
     (InputMethod::Vni, "method.vni"),
     (InputMethod::Viqr, "method.viqr"),
 ];
-const CHARSETS: [(Charset, &str); 5] = [
+pub(crate) const CHARSETS: [(Charset, &str); 7] = [
     (Charset::Unicode, "charset.unicode"),
     (Charset::UnicodeComposite, "charset.unicode_composite"),
     (Charset::Tcvn3, "charset.tcvn3"),
     (Charset::VniWindows, "charset.vni_windows"),
     (Charset::Viqr, "charset.viqr"),
+    (Charset::Viscii, "charset.viscii"),
+    (Charset::Cp1258, "charset.cp1258"),
 ];
-const HOTKEYS: [(&str, &str); 4] = [
+pub(crate) const HOTKEYS: [(&str, &str); 4] = [
     ("ctrl+shift", "Ctrl + Shift"),
     ("alt+shift", "Alt + Shift"),
     ("ctrl+space", "Ctrl + Space"),
@@ -273,6 +278,7 @@ unsafe fn show_menu(hwnd: HWND) {
         append(o, CMD_MODERN, &l.t("typing.modern_tone"), s.modern_tone);
         append(o, CMD_SPELL, &l.t("typing.spell_check"), s.spell_check);
         append(o, CMD_BRACKETS, &l.t("typing.brackets"), s.telex_brackets);
+        append(o, CMD_BROWSER, &l.t("typing.browser_fix"), s.browser_fix);
         append(o, CMD_MACRO, &l.t("macros.enable"), s.macro_enabled);
         append(o, CMD_PER_APP, &l.t("apps.remember"), s.remember_per_app);
         append(
@@ -310,6 +316,7 @@ unsafe fn show_menu(hwnd: HWND) {
         submenu(menu, o, &l.t("menu.options"));
 
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        append(menu, CMD_SETTINGS, &l.t("menu.settings"), false);
         append(menu, CMD_CLIPBOARD, &l.t("menu.convert_clipboard"), false);
         append(menu, CMD_OPEN_DIR, &l.t("menu.open_config"), false);
         append(menu, CMD_RELOAD, &l.t("menu.reload"), false);
@@ -336,7 +343,7 @@ unsafe fn show_menu(hwnd: HWND) {
     }
 }
 
-fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+pub(crate) fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|c| c.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(f)))
 }
 
@@ -357,16 +364,11 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
             return;
         }
         CMD_OPEN_DIR => {
-            let _ = std::fs::create_dir_all(Settings::dir());
-            let dir = wide(&Settings::dir().to_string_lossy());
-            ShellExecuteW(
-                null_mut(),
-                wide("open").as_ptr(),
-                dir.as_ptr(),
-                null(),
-                null(),
-                SW_SHOWNORMAL,
-            );
+            open_config_dir();
+            return;
+        }
+        CMD_SETTINGS => {
+            PostMessageW(hwnd, WM_TBK_SETTINGS, 0, 0);
             return;
         }
         _ => {}
@@ -396,6 +398,7 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
             CMD_MODERN => s.modern_tone = !s.modern_tone,
             CMD_SPELL => s.spell_check = !s.spell_check,
             CMD_BRACKETS => s.telex_brackets = !s.telex_brackets,
+            CMD_BROWSER => s.browser_fix = !s.browser_fix,
             CMD_MACRO => s.macro_enabled = !s.macro_enabled,
             CMD_PER_APP => s.remember_per_app = !s.remember_per_app,
             CMD_LOGIN => {
@@ -408,7 +411,7 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
     });
 }
 
-unsafe fn set_launch_at_login(on: bool) {
+pub(crate) unsafe fn set_launch_at_login(on: bool) {
     let key = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
     let name = wide("TBitKey");
     if on {
@@ -429,10 +432,11 @@ unsafe fn set_launch_at_login(on: bool) {
     }
 }
 
-unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
+pub(crate) unsafe fn get_clipboard_text(hwnd: HWND) -> Option<String> {
     if OpenClipboard(hwnd) == 0 {
-        return;
+        return None;
     }
+    let mut text = None;
     let h = GetClipboardData(CF_UNICODETEXT as u32);
     if !h.is_null() {
         let p = GlobalLock(h) as *const u16;
@@ -441,20 +445,49 @@ unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
             while *p.add(len) != 0 {
                 len += 1;
             }
-            let text = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
+            text = Some(String::from_utf16_lossy(std::slice::from_raw_parts(p, len)));
             GlobalUnlock(h);
-            let out: Vec<u16> = wide(&charset::convert(&text, from, Charset::Unicode));
-            let mem = GlobalAlloc(GMEM_MOVEABLE, out.len() * 2);
-            if !mem.is_null() {
-                let dst = GlobalLock(mem) as *mut u16;
-                std::ptr::copy_nonoverlapping(out.as_ptr(), dst, out.len());
-                GlobalUnlock(mem);
-                EmptyClipboard();
-                SetClipboardData(CF_UNICODETEXT as u32, mem);
-            }
         }
     }
     CloseClipboard();
+    text
+}
+
+pub(crate) unsafe fn set_clipboard_text(hwnd: HWND, text: &str) {
+    if OpenClipboard(hwnd) == 0 {
+        return;
+    }
+    let out: Vec<u16> = wide(text);
+    let mem = GlobalAlloc(GMEM_MOVEABLE, out.len() * 2);
+    if !mem.is_null() {
+        let dst = GlobalLock(mem) as *mut u16;
+        if !dst.is_null() {
+            std::ptr::copy_nonoverlapping(out.as_ptr(), dst, out.len());
+            GlobalUnlock(mem);
+            EmptyClipboard();
+            SetClipboardData(CF_UNICODETEXT as u32, mem);
+        }
+    }
+    CloseClipboard();
+}
+
+unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
+    if let Some(text) = get_clipboard_text(hwnd) {
+        set_clipboard_text(hwnd, &charset::convert(&text, from, Charset::Unicode));
+    }
+}
+
+pub(crate) unsafe fn open_config_dir() {
+    let _ = std::fs::create_dir_all(Settings::dir());
+    let dir = wide(&Settings::dir().to_string_lossy());
+    ShellExecuteW(
+        null_mut(),
+        wide("open").as_ptr(),
+        dir.as_ptr(),
+        null(),
+        null(),
+        SW_SHOWNORMAL,
+    );
 }
 
 unsafe extern "system" fn wnd_proc(
@@ -474,8 +507,13 @@ unsafe extern "system" fn wnd_proc(
             }
             0
         }
+        WM_TBK_SETTINGS => {
+            super::settings::request_open();
+            0
+        }
         WM_TBK_REFRESH => {
             notify(hwnd, NIM_MODIFY);
+            super::settings::refresh();
             0
         }
         WM_DESTROY => {

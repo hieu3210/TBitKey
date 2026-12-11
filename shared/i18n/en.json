@@ -77,5 +77,11 @@
   "common.close": "Close",
   "menu.open_config": "Open settings and text expansion folder…",
   "menu.reload": "Reload settings",
-  "menu.options": "Options"
+  "menu.options": "Options",
+  "charset.viscii": "VISCII",
+  "charset.cp1258": "Windows CP1258",
+  "typing.browser_fix": "Fix address-bar suggestions in browsers",
+  "typing.browser_fix.help": "Prevents lost letters when the browser auto-completes while you add accents.",
+  "settings.window_hint": "Changes apply immediately.",
+  "about.engine_windows": "Rust core · Slint interface"
 }

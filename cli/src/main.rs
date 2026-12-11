@@ -10,7 +10,7 @@ use tbitkey_core::{charset, type_text, Charset, Config, Engine, InputMethod};
 
 fn usage() -> ! {
     eprintln!(
-        "TBitKey {}\n\nUsage:\n  tbk type [--method telex|simple-telex|vni|viqr] [--modern] [--no-spell] [TEXT]\n  tbk convert --from CHARSET --to CHARSET [TEXT]   (stdin if TEXT omitted)\n  tbk bench\n\nCharsets: unicode, unicode-composite, tcvn3, vni-windows, viqr",
+        "TBitKey {}\n\nUsage:\n  tbk type [--method telex|simple-telex|vni|viqr] [--modern] [--no-spell] [TEXT]\n  tbk convert --from CHARSET --to CHARSET [TEXT]   (stdin if TEXT omitted)\n  tbk bench\n\nCharsets: unicode, unicode-composite, tcvn3, vni-windows, viqr, viscii, cp1258",
         env!("CARGO_PKG_VERSION")
     );
     std::process::exit(2)

@@ -23,7 +23,7 @@ enum InputMethod: String, CaseIterable, Codable, Identifiable {
 }
 
 enum Charset: String, CaseIterable, Codable, Identifiable {
-    case unicode, unicodeComposite = "unicode-composite", tcvn3, vniWindows = "vni-windows", viqr
+    case unicode, unicodeComposite = "unicode-composite", tcvn3, vniWindows = "vni-windows", viqr, viscii, cp1258
     var id: String { rawValue }
     var code: UInt32 {
         switch self {
@@ -32,6 +32,8 @@ enum Charset: String, CaseIterable, Codable, Identifiable {
         case .tcvn3: return UInt32(TBK_CS_TCVN3)
         case .vniWindows: return UInt32(TBK_CS_VNI_WINDOWS)
         case .viqr: return UInt32(TBK_CS_VIQR)
+        case .viscii: return UInt32(TBK_CS_VISCII)
+        case .cp1258: return UInt32(TBK_CS_CP1258)
         }
     }
     var titleKey: String {
@@ -41,6 +43,8 @@ enum Charset: String, CaseIterable, Codable, Identifiable {
         case .tcvn3: return "charset.tcvn3"
         case .vniWindows: return "charset.vni_windows"
         case .viqr: return "charset.viqr"
+        case .viscii: return "charset.viscii"
+        case .cp1258: return "charset.cp1258"
         }
     }
 }

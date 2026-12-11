@@ -23,15 +23,22 @@ pub enum Charset {
     VniWindows = 3,
     /// VIQR text (a' a` a? a~ a. a^ a( o+ dd)
     Viqr = 4,
+    /// VISCII (RFC 1456)
+    Viscii = 5,
+    /// Windows-1258: base letters + combining tone bytes
+    Cp1258 = 6,
 }
 
 impl Charset {
-    pub const ALL: [Charset; 5] = [
+    /// In discriminant order (used to index decoder tables).
+    pub const ALL: [Charset; 7] = [
         Charset::Unicode,
         Charset::UnicodeComposite,
         Charset::Tcvn3,
         Charset::VniWindows,
         Charset::Viqr,
+        Charset::Viscii,
+        Charset::Cp1258,
     ];
 
     pub fn from_u32(v: u32) -> Self {
@@ -40,6 +47,8 @@ impl Charset {
             2 => Charset::Tcvn3,
             3 => Charset::VniWindows,
             4 => Charset::Viqr,
+            5 => Charset::Viscii,
+            6 => Charset::Cp1258,
             _ => Charset::Unicode,
         }
     }
@@ -51,6 +60,8 @@ impl Charset {
             Charset::Tcvn3 => "tcvn3",
             Charset::VniWindows => "vni-windows",
             Charset::Viqr => "viqr",
+            Charset::Viscii => "viscii",
+            Charset::Cp1258 => "cp1258",
         }
     }
 
@@ -61,6 +72,8 @@ impl Charset {
             "tcvn3" | "abc" => Some(Charset::Tcvn3),
             "vni" | "vni-windows" | "vniwin" => Some(Charset::VniWindows),
             "viqr" => Some(Charset::Viqr),
+            "viscii" => Some(Charset::Viscii),
+            "cp1258" | "windows-1258" => Some(Charset::Cp1258),
             _ => None,
         }
     }
@@ -207,6 +220,121 @@ fn vni_letter(base: char, mark: Mark, tone: Tone, upper: bool, out: &mut String)
     }
 }
 
+// --------------------------------------------------------------- VISCII ----
+
+/// VISCII bytes, same row order as `VOWEL_ROWS` (checked against iconv).
+const VISCII_LOWER: [[u8; 6]; 12] = [
+    [0x61, 0xE0, 0xE4, 0xE3, 0xE1, 0xD5],
+    [0xE5, 0xA2, 0xC6, 0xC7, 0xA1, 0xA3],
+    [0xE2, 0xA5, 0xA6, 0xE7, 0xA4, 0xA7],
+    [0x65, 0xE8, 0xEB, 0xA8, 0xE9, 0xA9],
+    [0xEA, 0xAB, 0xAC, 0xAD, 0xAA, 0xAE],
+    [0x69, 0xEC, 0xEF, 0xEE, 0xED, 0xB8],
+    [0x6F, 0xF2, 0xF6, 0xF5, 0xF3, 0xF7],
+    [0xF4, 0xB0, 0xB1, 0xB2, 0xAF, 0xB5],
+    [0xBD, 0xB6, 0xB7, 0xDE, 0xBE, 0xFE],
+    [0x75, 0xF9, 0xFC, 0xFB, 0xFA, 0xF8],
+    [0xDF, 0xD7, 0xD8, 0xE6, 0xD1, 0xF1],
+    [0x79, 0xCF, 0xD6, 0xDB, 0xFD, 0xDC],
+];
+const VISCII_UPPER: [[u8; 6]; 12] = [
+    [0x41, 0xC0, 0xC4, 0xC3, 0xC1, 0x80],
+    [0xC5, 0x82, 0x02, 0x05, 0x81, 0x83],
+    [0xC2, 0x85, 0x86, 0x06, 0x84, 0x87],
+    [0x45, 0xC8, 0xCB, 0x88, 0xC9, 0x89],
+    [0xCA, 0x8B, 0x8C, 0x8D, 0x8A, 0x8E],
+    [0x49, 0xCC, 0x9B, 0xCE, 0xCD, 0x98],
+    [0x4F, 0xD2, 0x99, 0xA0, 0xD3, 0x9A],
+    [0xD4, 0x90, 0x91, 0x92, 0x8F, 0x93],
+    [0xB4, 0x96, 0x97, 0xB3, 0x95, 0x94],
+    [0x55, 0xD9, 0x9C, 0x9D, 0xDA, 0x9E],
+    [0xBF, 0xBB, 0xBC, 0xFF, 0xBA, 0xB9],
+    [0x59, 0x9F, 0x14, 0x19, 0xDD, 0x1E],
+];
+
+fn viscii_letter(base: char, mark: Mark, tone: Tone, upper: bool, out: &mut String) {
+    if base == 'd' && mark == Mark::Stroke {
+        out.push(if upper { '\u{D0}' } else { '\u{F0}' });
+        return;
+    }
+    match VOWEL_ROWS
+        .iter()
+        .position(|(b, m, _)| *b == base && *m == mark)
+    {
+        Some(row) => {
+            let table = if upper { &VISCII_UPPER } else { &VISCII_LOWER };
+            out.push(table[row][tone as usize] as char);
+        }
+        None => out.push(if upper {
+            base.to_ascii_uppercase()
+        } else {
+            base
+        }),
+    }
+}
+
+// --------------------------------------------------------------- CP1258 ----
+
+/// Windows-1258 byte of a letter without tone (â ă ê ô ơ ư đ and plain letters).
+fn cp1258_base(base: char, mark: Mark, upper: bool) -> char {
+    let lower = match (base, mark) {
+        ('a', Mark::Circumflex) => 0xE2u8 as char,
+        ('a', Mark::Breve) => 0xE3u8 as char,
+        ('e', Mark::Circumflex) => 0xEAu8 as char,
+        ('o', Mark::Circumflex) => 0xF4u8 as char,
+        ('o', Mark::Horn) => 0xF5u8 as char,
+        ('u', Mark::Horn) => 0xFDu8 as char,
+        ('d', Mark::Stroke) => 0xF0u8 as char,
+        (b, _) => b,
+    };
+    if !upper {
+        lower
+    } else if lower.is_ascii() {
+        lower.to_ascii_uppercase()
+    } else {
+        ((lower as u8) - 0x20) as char
+    }
+}
+
+fn cp1258_tone(tone: Tone) -> Option<char> {
+    match tone {
+        Tone::None => None,
+        Tone::Grave => Some('\u{CC}'),
+        Tone::Acute => Some('\u{EC}'),
+        Tone::Tilde => Some('\u{DE}'),
+        Tone::Hook => Some('\u{D2}'),
+        Tone::Dot => Some('\u{F2}'),
+    }
+}
+
+/// CP1258 uses a precomposed byte when the code page has one (à á è é í ó ù ú
+/// and capitals, as Windows and iconv do); otherwise base + combining tone.
+fn cp1258_letter(base: char, mark: Mark, tone: Tone, upper: bool, out: &mut String) {
+    let pre = match (base, mark, tone) {
+        ('a', Mark::None, Tone::Grave) => Some(0xE0u8),
+        ('a', Mark::None, Tone::Acute) => Some(0xE1),
+        ('e', Mark::None, Tone::Grave) => Some(0xE8),
+        ('e', Mark::None, Tone::Acute) => Some(0xE9),
+        ('i', Mark::None, Tone::Acute) => Some(0xED),
+        ('o', Mark::None, Tone::Acute) => Some(0xF3),
+        ('u', Mark::None, Tone::Grave) => Some(0xF9),
+        ('u', Mark::None, Tone::Acute) => Some(0xFA),
+        _ => None,
+    };
+    if let Some(b) = pre {
+        out.push((if upper { b - 0x20 } else { b }) as char);
+        return;
+    }
+    cp1258_decomposed(base, mark, tone, upper, out);
+}
+
+fn cp1258_decomposed(base: char, mark: Mark, tone: Tone, upper: bool, out: &mut String) {
+    out.push(cp1258_base(base, mark, upper));
+    if let Some(t) = cp1258_tone(tone) {
+        out.push(t);
+    }
+}
+
 // ----------------------------------------------------------------- VIQR ----
 
 fn viqr_letter(base: char, mark: Mark, tone: Tone, upper: bool, out: &mut String) {
@@ -275,6 +403,8 @@ pub fn encode_char(c: char, cs: Charset, out: &mut String) {
         Charset::Tcvn3 => tcvn3_letter(p.base, p.mark, p.tone, p.upper, out),
         Charset::VniWindows => vni_letter(p.base, p.mark, p.tone, p.upper, out),
         Charset::Viqr => viqr_letter(p.base, p.mark, p.tone, p.upper, out),
+        Charset::Viscii => viscii_letter(p.base, p.mark, p.tone, p.upper, out),
+        Charset::Cp1258 => cp1258_letter(p.base, p.mark, p.tone, p.upper, out),
     }
 }
 
@@ -326,6 +456,14 @@ fn decoder(cs: Charset) -> &'static Decoder {
                     }
                     max_len = max_len.max(enc.chars().count());
                     map.insert(enc, c);
+                    if cs == Charset::Cp1258 {
+                        // Also read the fully decomposed spelling (a + U+0301 byte …).
+                        let p = decompose(c);
+                        let mut alt = String::new();
+                        cp1258_decomposed(p.base, p.mark, p.tone, p.upper, &mut alt);
+                        max_len = max_len.max(alt.chars().count());
+                        map.entry(alt).or_insert(c);
+                    }
                 }
                 Decoder { map, max_len }
             })
@@ -392,6 +530,16 @@ mod tests {
             decode(&encode(&lower, Charset::Tcvn3), Charset::Tcvn3),
             lower
         );
+    }
+
+    /// Byte strings produced by `iconv -t VISCII` / `iconv -t CP1258` on macOS.
+    #[test]
+    fn matches_iconv() {
+        const S: &str = "Tiếng Việt: Đường, Ước mơ, KHÔNG, ĂN, quỷ, giữ, Ỵ ỵ ạ Ợ ò ì ý Ừ À";
+        let bytes =
+            |enc: String| -> String { enc.chars().map(|c| format!("{:02x}", c as u32)).collect() };
+        assert_eq!(bytes(encode(S, Charset::Viscii)), "5469aa6e67205669ae743a20d0dfb66e672c20bfbe63206dbd2c204b48d44e472c20c54e2c207175d62c206769e62c201e20dc20d5209420f220ec20fd20bb20c0");
+        assert_eq!(bytes(encode(S, Charset::Cp1258)), "5469eaec6e67205669eaf2743a20d0fdf5cc6e672c20ddf5ec63206df52c204b48d44e472c20c34e2c20717579d22c206769fdde2c2059f22079f22061f220d5f2206fcc2069cc2079ec20ddcc20c0");
     }
 
     #[test]

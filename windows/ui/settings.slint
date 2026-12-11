@@ -1,0 +1,425 @@
+// TBitKey for Windows: settings window (Fluent style). State lives in the
+// `Cfg` global, which the Rust side fills and listens to.
+import { Button, CheckBox, ComboBox, LineEdit, TextEdit, ListView, Switch, Palette } from "std-widgets.slint";
+
+export struct MacroItem {
+    key: string,
+    value: string,
+}
+
+/// Translations: `Tr.t("key", Tr.rev)`; bump `rev` to re-translate.
+export global Tr {
+    in property <int> rev;
+    pure callback t(string, int) -> string;
+}
+
+export global Cfg {
+    in-out property <bool> enabled;
+    in-out property <int> method;
+    in-out property <int> charset;
+    in-out property <bool> modern;
+    in-out property <bool> spell;
+    in-out property <bool> brackets;
+    in-out property <bool> browser-fix;
+    in-out property <bool> macro-enabled;
+    in-out property <bool> per-app;
+    in-out property <bool> login;
+    in-out property <int> language;
+    in-out property <int> hotkey;
+    in property <[string]> methods;
+    in property <[string]> charsets;
+    in property <[string]> hotkeys;
+    in property <[string]> languages;
+    callback changed();
+
+    in-out property <string> sample: "Tieengs Vieetj thaatj ddepj!";
+    in property <string> sample-result;
+    callback sample-edited(string);
+
+    in-out property <int> conv-from: 2;
+    in-out property <int> conv-to: 0;
+    in-out property <string> conv-input;
+    in property <string> conv-output;
+    callback convert();
+    callback copy-output();
+
+    in property <[MacroItem]> macros;
+    callback add-macro(string, string);
+    callback remove-macro(int);
+    callback open-folder();
+
+    in property <[string]> excluded;
+    in property <string> current-app;
+    callback add-app(string);
+    callback remove-app(int);
+
+    in property <string> version;
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: 36px;
+    border-radius: 6px;
+    background: root.selected ? Palette.accent-background.transparentize(0.82)
+        : touch.has-hover ? Palette.foreground.transparentize(0.94) : transparent;
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        Text { text: root.text; font-size: 13px; font-weight: root.selected ? 600 : 400; vertical-alignment: center; }
+    }
+}
+
+/// A titled row with optional help text and a control on the right.
+component Setting inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> help;
+    spacing: 16px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.title; font-size: 13px; wrap: word-wrap; }
+        if root.help != "": Text {
+            text: root.help;
+            font-size: 11px;
+            wrap: word-wrap;
+            color: Palette.foreground.transparentize(0.45);
+        }
+    }
+    @children
+}
+
+component Card inherits Rectangle {
+    background: Palette.alternate-background;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.border;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        @children
+    }
+}
+
+component PageTitle inherits Text {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+component Hint inherits Text {
+    font-size: 11px;
+    wrap: word-wrap;
+    color: Palette.foreground.transparentize(0.45);
+}
+
+component GeneralPage inherits VerticalLayout {
+    spacing: 14px;
+    PageTitle { text: Tr.t("settings.general", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("general.language", Tr.rev);
+            ComboBox { width: 200px; model: Cfg.languages; current-index <=> Cfg.language; selected => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("general.hotkey", Tr.rev);
+            ComboBox { width: 200px; model: Cfg.hotkeys; current-index <=> Cfg.hotkey; selected => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("general.launch_at_login", Tr.rev);
+            Switch { checked <=> Cfg.login; toggled => { Cfg.changed(); } }
+        }
+    }
+    Hint { text: Tr.t("settings.window_hint", Tr.rev); }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component TypingPage inherits VerticalLayout {
+    spacing: 14px;
+    PageTitle { text: Tr.t("settings.typing", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("typing.method", Tr.rev);
+            ComboBox { width: 200px; model: Cfg.methods; current-index <=> Cfg.method; selected => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("typing.modern_tone", Tr.rev);
+            help: Tr.t("typing.modern_tone.help", Tr.rev);
+            Switch { checked <=> Cfg.modern; toggled => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("typing.spell_check", Tr.rev);
+            help: Tr.t("typing.spell_check.help", Tr.rev);
+            Switch { checked <=> Cfg.spell; toggled => { Cfg.changed(); } }
+        }
+        if Cfg.method == 0: Setting {
+            title: Tr.t("typing.brackets", Tr.rev);
+            Switch { checked <=> Cfg.brackets; toggled => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("typing.browser_fix", Tr.rev);
+            help: Tr.t("typing.browser_fix.help", Tr.rev);
+            Switch { checked <=> Cfg.browser-fix; toggled => { Cfg.changed(); } }
+        }
+    }
+    Text { text: Tr.t("typing.try", Tr.rev); font-size: 14px; font-weight: 600; }
+    Card {
+        VerticalLayout {
+            spacing: 8px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            LineEdit {
+                text <=> Cfg.sample;
+                placeholder-text: Tr.t("typing.try.placeholder", Tr.rev);
+                edited(t) => { Cfg.sample-edited(t); }
+            }
+            Text { text: Cfg.sample-result; font-size: 18px; font-weight: 500; wrap: word-wrap; }
+        }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component CharsetPage inherits VerticalLayout {
+    spacing: 14px;
+    PageTitle { text: Tr.t("settings.charset", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("charset.output", Tr.rev);
+            help: Tr.t("charset.output.help", Tr.rev);
+            ComboBox { width: 200px; model: Cfg.charsets; current-index <=> Cfg.charset; selected => { Cfg.changed(); } }
+        }
+    }
+    Text { text: Tr.t("charset.converter", Tr.rev); font-size: 14px; font-weight: 600; }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: Tr.t("charset.from", Tr.rev); vertical-alignment: center; }
+        ComboBox { model: Cfg.charsets; current-index <=> Cfg.conv-from; selected => { Cfg.convert(); } }
+        Button {
+            text: Tr.t("charset.swap", Tr.rev);
+            clicked => {
+                let f = Cfg.conv-from;
+                Cfg.conv-from = Cfg.conv-to;
+                Cfg.conv-to = f;
+                Cfg.convert();
+            }
+        }
+        Text { text: Tr.t("charset.to", Tr.rev); vertical-alignment: center; }
+        ComboBox { model: Cfg.charsets; current-index <=> Cfg.conv-to; selected => { Cfg.convert(); } }
+    }
+    TextEdit {
+        min-height: 80px;
+        vertical-stretch: 1;
+        wrap: word-wrap;
+        text <=> Cfg.conv-input;
+        placeholder-text: Tr.t("charset.input.placeholder", Tr.rev);
+        edited(t) => { Cfg.convert(); }
+    }
+    TextEdit {
+        min-height: 80px;
+        vertical-stretch: 1;
+        wrap: word-wrap;
+        read-only: true;
+        text: Cfg.conv-output;
+    }
+    HorizontalLayout {
+        alignment: end;
+        Button { text: Tr.t("charset.copy", Tr.rev); enabled: Cfg.conv-output != ""; clicked => { Cfg.copy-output(); } }
+    }
+}
+
+component MacrosPage inherits VerticalLayout {
+    spacing: 12px;
+    property <string> new-key;
+    property <string> new-value;
+    PageTitle { text: Tr.t("settings.macros", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("macros.enable", Tr.rev);
+            help: Tr.t("macros.hint", Tr.rev);
+            Switch { checked <=> Cfg.macro-enabled; toggled => { Cfg.changed(); } }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Palette.border;
+        if Cfg.macros.length == 0: Text {
+            text: Tr.t("macros.empty", Tr.rev);
+            color: Palette.foreground.transparentize(0.45);
+        }
+        ListView {
+            for m[i] in Cfg.macros: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 12px;
+                height: 34px;
+                Text { text: m.key; width: 110px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                Text { text: m.value; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                Button { text: Tr.t("macros.remove", Tr.rev); clicked => { Cfg.remove-macro(i); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        key-edit := LineEdit { width: 120px; placeholder-text: Tr.t("macros.key", Tr.rev); text <=> root.new-key; }
+        value-edit := LineEdit { horizontal-stretch: 1; placeholder-text: Tr.t("macros.value", Tr.rev); text <=> root.new-value; }
+        Button {
+            text: Tr.t("macros.add", Tr.rev);
+            primary: true;
+            enabled: root.new-key != "" && root.new-value != "";
+            clicked => {
+                Cfg.add-macro(root.new-key, root.new-value);
+                root.new-key = "";
+                root.new-value = "";
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: Tr.t("menu.open_config", Tr.rev); clicked => { Cfg.open-folder(); } }
+    }
+}
+
+component AppsPage inherits VerticalLayout {
+    spacing: 12px;
+    property <string> new-app;
+    PageTitle { text: Tr.t("settings.apps", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("apps.remember", Tr.rev);
+            Switch { checked <=> Cfg.per-app; toggled => { Cfg.changed(); } }
+        }
+    }
+    Text { text: Tr.t("apps.excluded", Tr.rev); font-size: 14px; font-weight: 600; }
+    Hint { text: Tr.t("apps.excluded.help", Tr.rev); }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Palette.border;
+        if Cfg.excluded.length == 0: Text {
+            text: Tr.t("apps.empty", Tr.rev);
+            color: Palette.foreground.transparentize(0.45);
+        }
+        ListView {
+            for a[i] in Cfg.excluded: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                height: 34px;
+                Text { text: a; horizontal-stretch: 1; vertical-alignment: center; }
+                Button { text: Tr.t("apps.remove", Tr.rev); clicked => { Cfg.remove-app(i); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; placeholder-text: "notepad.exe"; text <=> root.new-app; }
+        Button {
+            text: Tr.t("macros.add", Tr.rev);
+            enabled: root.new-app != "";
+            clicked => {
+                Cfg.add-app(root.new-app);
+                root.new-app = "";
+            }
+        }
+        if Cfg.current-app != "": Button {
+            text: "+ " + Cfg.current-app;
+            clicked => { Cfg.add-app(Cfg.current-app); }
+        }
+    }
+}
+
+component AboutPage inherits VerticalLayout {
+    alignment: center;
+    spacing: 10px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 84px;
+            height: 84px;
+            border-radius: 20px;
+            background: @linear-gradient(135deg, #e53935 0%, #fb8c00 100%);
+            Text { text: "V"; color: white; font-size: 44px; font-weight: 800; }
+        }
+    }
+    Text { text: "TBitKey"; font-size: 28px; font-weight: 600; horizontal-alignment: center; }
+    Text { text: Tr.t("app.tagline", Tr.rev); horizontal-alignment: center; color: Palette.foreground.transparentize(0.35); }
+    Text { text: Cfg.version; horizontal-alignment: center; }
+    Hint { text: Tr.t("about.engine_windows", Tr.rev); horizontal-alignment: center; }
+    Hint { text: Tr.t("about.license", Tr.rev); horizontal-alignment: center; }
+}
+
+export component SettingsWindow inherits Window {
+    title: "TBitKey";
+    preferred-width: 780px;
+    preferred-height: 560px;
+    min-width: 660px;
+    min-height: 480px;
+    in-out property <int> page: 0;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 220px;
+            background: Palette.alternate-background;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 2px;
+                HorizontalLayout {
+                    padding: 8px;
+                    padding-bottom: 14px;
+                    spacing: 10px;
+                    Rectangle {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 8px;
+                        background: @linear-gradient(135deg, #e53935 0%, #fb8c00 100%);
+                        Text { text: "V"; color: white; font-size: 17px; font-weight: 800; }
+                    }
+                    Text { text: "TBitKey"; font-size: 17px; font-weight: 600; vertical-alignment: center; }
+                }
+                for key[i] in [
+                    "settings.general",
+                    "settings.typing",
+                    "settings.charset",
+                    "settings.macros",
+                    "settings.apps",
+                    "settings.about",
+                ]: NavItem {
+                    text: Tr.t(key, Tr.rev);
+                    selected: root.page == i;
+                    clicked => { root.page = i; }
+                }
+                Rectangle { vertical-stretch: 1; }
+                // Vietnamese / English switch at the bottom of the sidebar.
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: Cfg.enabled ? Tr.t("menu.vietnamese", Tr.rev) : Tr.t("menu.english", Tr.rev);
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Switch { checked <=> Cfg.enabled; toggled => { Cfg.changed(); } }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: 24px;
+            if root.page == 0: GeneralPage { }
+            if root.page == 1: TypingPage { }
+            if root.page == 2: CharsetPage { }
+            if root.page == 3: MacrosPage { }
+            if root.page == 4: AppsPage { }
+            if root.page == 5: AboutPage { }
+        }
+    }
+}
