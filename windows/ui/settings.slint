@@ -63,6 +63,8 @@ export global Cfg {
 
     in property <string> version;
     in property <image> logo;
+    /// Title-bar / taskbar icon (the small "T" chip).
+    in property <image> window-icon;
     in-out property <bool> check-updates;
     in property <bool> update-supported;
     in property <bool> update-checking;
@@ -500,6 +502,7 @@ export component SettingsWindow inherits Window {
     /// 0 = settings with sidebar; 1 = small About window; 2 = small Update window.
     in-out property <int> mode: 0;
     in-out property <int> page: 0;
+    icon: Cfg.window-icon;
     title: root.mode == 1 ? Tr.t("about.title", Tr.rev)
         : root.mode == 2 ? Tr.t("update.title", Tr.rev) : Tr.t("settings.title", Tr.rev);
     preferred-width: root.mode == 0 ? 800px : 420px;

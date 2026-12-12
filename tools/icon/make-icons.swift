@@ -7,6 +7,8 @@
 //   docs/images/icon.png                          README header, 256 px
 //   windows/res/about.rgba                         About page artwork for Slint: 192×192
 //                                                  premultiplied RGBA (no PNG decoder needed)
+//   windows/res/window-icon.rgba                   settings window icon (title bar, taskbar):
+//                                                  48×48 straight RGBA, the small "T" chip
 // App icon: the diamond chip on a green board with gold/silver pins, dark die,
 // cyan "TBit" and a red LED (tools/icon/tbit-source.png is the reference art).
 // Status/tray icons: an upright chip that fills the whole square with a large
@@ -243,6 +245,22 @@ do {
     var raw = Data(capacity: 192 * 192 * 4)
     for row in 0..<192 { raw.append(data + row * ctx.bytesPerRow, count: 192 * 4) }
     try write(raw, "windows/res/about.rgba")
+}
+do {
+    // Window icons take straight (not premultiplied) alpha.
+    let n = 48
+    let ctx = renderApp(n)
+    let data = ctx.data!.assumingMemoryBound(to: UInt8.self)
+    var raw = Data(capacity: n * n * 4)
+    for row in 0..<n {
+        for col in 0..<n {
+            let p = data + row * ctx.bytesPerRow + col * 4
+            let a = Int(p[3])
+            for c in 0..<3 { raw.append(a == 0 ? 0 : UInt8(min(255, (Int(p[c]) * 255 + a / 2) / a))) }
+            raw.append(p[3])
+        }
+    }
+    try write(raw, "windows/res/window-icon.rgba")
 }
 try write(png(renderApp(256)), "docs/images/icon.png") // README header
 // Previews for review (not shipped).

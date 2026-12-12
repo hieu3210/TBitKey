@@ -72,7 +72,8 @@ unsafe fn ui_windows() -> Vec<windows_sys::Win32::Foundation::HWND> {
     list
 }
 
-/// Title-bar and taskbar icon from the exe's icon resource (16–256 px).
+/// Title-bar and taskbar icon from the exe's icon resource (16–256 px, each
+/// size drawn for itself), replacing the single 48 px image Slint sets.
 unsafe fn set_window_icons() {
     const APP_ICON: usize = 1;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -225,6 +226,7 @@ fn load(ui: &SettingsWindow) {
     );
     cfg.set_version(l.t1("about.version", env!("CARGO_PKG_VERSION")).into());
     cfg.set_logo(logo());
+    cfg.set_window_icon(window_icon());
     cfg.set_check_updates(s.check_updates);
     load_update_status(ui, l);
     update_sample(ui);
@@ -237,6 +239,15 @@ fn logo() -> slint::Image {
     let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(SIZE, SIZE);
     buf.make_mut_bytes().copy_from_slice(RAW);
     slint::Image::from_rgba8_premultiplied(buf)
+}
+
+/// The window icon: 48×48 straight RGBA ("T" chip) from make-icons.swift.
+fn window_icon() -> slint::Image {
+    const SIZE: u32 = 48;
+    static RAW: &[u8] = include_bytes!("../../res/window-icon.rgba");
+    let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(SIZE, SIZE);
+    buf.make_mut_bytes().copy_from_slice(RAW);
+    slint::Image::from_rgba8(buf)
 }
 
 fn load_update_status(ui: &SettingsWindow, l: Lang) {
@@ -500,7 +511,11 @@ pub fn open(mode: i32) {
     if ui.show().is_err() {
         return;
     }
-    unsafe { set_window_icons() };
+    // The native window exists only once the event loop runs: set the icons
+    // from there (setting them right after show() found no window).
+    slint::Timer::single_shot(std::time::Duration::from_millis(50), || unsafe {
+        set_window_icons()
+    });
     if mode == MODE_UPDATE && crate::update::feed().is_some() {
         if let Some(hwnd) = with_app(|a| a.hwnd) {
             super::update::check(hwnd);
