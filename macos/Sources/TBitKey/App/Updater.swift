@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import Security
 
 /// In-app updates from GitHub releases. Release builds bake the repo's releases
 /// API URL into Info.plist (`TBKUpdateFeed`); local builds have none.
@@ -8,6 +9,11 @@ import Foundation
 /// Install: download the DMG, check its SHA-256 against the release's
 /// SHA256SUMS.txt, copy TBitKey.app out of it, then a small shell script swaps
 /// the bundle once this process has quit and opens the new one.
+///
+/// With automatic updates on, it checks every few hours and installs a new
+/// version by itself once the user has not touched the keyboard or mouse for a
+/// while, provided the app is signed with a certificate: macOS then keeps the
+/// Accessibility permission across the update (ad-hoc signed builds lose it).
 final class Updater: ObservableObject {
     enum Status: Equatable {
         case idle, checking, latest, failed, installing
@@ -46,19 +52,57 @@ final class Updater: ObservableObject {
     private var release: Release?
     private var progressObservation: NSKeyValueObservation?
 
-    /// Checks shortly after launch and then once a day while `enabled()` is true.
+    static let checkInterval: TimeInterval = 6 * 3600
+    /// No keyboard or mouse input for this long before installing by itself.
+    static let idleBeforeInstall: TimeInterval = 120
+
+    /// Checks shortly after launch and then every few hours while `enabled()`
+    /// is true; installs what it finds once the user is idle.
     func schedule(enabled: @escaping () -> Bool) {
         guard Self.feed != nil else { return }
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             guard let self, enabled() else { return }
-            if let last = self.lastCheck, Date().timeIntervalSince(last) < 86_000 { return }
-            self.check()
+            if self.lastCheck.map({ Date().timeIntervalSince($0) > Self.checkInterval }) ?? true {
+                self.check()
+            } else {
+                self.installIfIdle()
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             if enabled() { self?.check() }
         }
         cleanupLeftovers()
+    }
+
+    /// Signed with a certificate (not ad-hoc)? Only then does macOS keep the
+    /// Accessibility permission when the app is replaced by a newer build.
+    static let hasStableSignature: Bool = {
+        var code: SecCode?
+        var staticCode: SecStaticCode?
+        var info: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any],
+              let certs = dict[kSecCodeInfoCertificates as String] as? [Any]
+        else { return false }
+        return !certs.isEmpty
+    }()
+
+    /// Seconds since the last keyboard or mouse event.
+    private static var idleTime: TimeInterval {
+        guard let any = CGEventType(rawValue: ~0) else { return 0 }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+    }
+
+    /// Automatic install: an update is waiting, it can be installed in place
+    /// without losing the permission, and nobody is typing.
+    private func installIfIdle() {
+        guard case .available = status, Self.hasStableSignature, Self.canReplaceInPlace,
+              Self.idleTime >= Self.idleBeforeInstall
+        else { return }
+        install()
     }
 
     // MARK: Check

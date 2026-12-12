@@ -60,7 +60,11 @@ struct SettingsView: View {
                     case .about: AboutPage()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // minHeight 0 + clipped: a page that asks for more height must
+                // not grow the split view past the window (it would push the
+                // sidebar out of sight).
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
             }
         }
         .frame(width: 720, height: 500)
@@ -280,10 +284,9 @@ struct EmojiPage: View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(l10n.t("emoji.enable"), isOn: $settings.emojiEnabled)
             Text(l10n.t("emoji.hint")).font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             Table(settings.emojis, selection: $ui.emojiSelection) {
-                TableColumn(l10n.t("emoji.value")) { Text($0.value).font(.title3) }.width(60)
-                TableColumn(l10n.t("emoji.code")) { Text($0.key).monospaced() }
+                TableColumn(l10n.t("emoji.code")) { Text($0.key).monospaced() }.width(160)
+                TableColumn(l10n.t("emoji.value")) { Text($0.value) }
             }
             .overlay { if settings.emojis.isEmpty { Text(l10n.t("emoji.empty")).foregroundStyle(.secondary) } }
             HStack {
@@ -411,12 +414,17 @@ struct UpdatePanel: View {
                 Text(l10n.t("update.unavailable")).font(.caption).foregroundStyle(.secondary)
             } else {
                 Toggle(l10n.t("update.auto"), isOn: $settings.checkUpdates).toggleStyle(.checkbox)
+                if settings.checkUpdates {
+                    Text(l10n.t(Updater.hasStableSignature ? "update.auto.help" : "update.auto.help_manual"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).frame(maxWidth: 360)
+                }
                 HStack {
                     Button(l10n.t("update.check")) { app.updater.check() }
                         .disabled(app.updater.isBusy)
                     status
                 }
-                if case .available = app.updater.status {
+                if case .available = app.updater.status, !Updater.hasStableSignature {
                     Text(l10n.t("update.reauth_note")).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).frame(maxWidth: 360)
                 }

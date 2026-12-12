@@ -18,7 +18,7 @@
     "autoEnglishFullscreen": { "type": "boolean", "default": true, "description": "Windows: type English while a full-screen app (usually a game) is in front." },
     "language": { "enum": ["system", "vi", "en"], "default": "system" },
     "hotkey": { "enum": ["ctrl+shift", "alt+shift", "ctrl+space", "alt+z"], "default": "ctrl+shift" },
-    "checkUpdates": { "type": "boolean", "default": true, "description": "Look for a newer release on launch and once a day (release builds only)." },
+    "checkUpdates": { "type": "boolean", "default": true, "description": "Look for a newer release on launch and every 6 hours, and install it once the user is idle (release builds only; on macOS only when the app is certificate-signed)." },
     "launchAtLogin": { "type": "boolean", "default": false },
     "rememberPerApp": { "type": "boolean", "default": true },
     "excludedApps": { "type": "array", "items": { "type": "string" }, "description": "Bundle ids (macOS) or exe names (Windows) that always use English." },

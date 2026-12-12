@@ -2,7 +2,10 @@
 # Packages target/macos/TBitKey.app (from build.sh) into target/macos/TBitKey-<version>-macOS.dmg.
 #
 # Optional signing and notarization (all from the environment):
-#   DEVELOPER_ID      "Developer ID Application: Name (TEAMID)" in the keychain; unset = ad-hoc, no notarization
+#   DEVELOPER_ID      "Developer ID Application: Name (TEAMID)" in the keychain; unset = no notarization
+#   SIGN_IDENTITY     without DEVELOPER_ID: a certificate in the keychain (made by
+#                     make-signing-cert.sh) so updates keep the Accessibility permission;
+#                     unset = ad-hoc (the permission must be granted again after each update)
 #   NOTARY_PROFILE    keychain profile made by `xcrun notarytool store-credentials`, or
 #   NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER   App Store Connect API key (.p8 path, key id, issuer id)
 set -eu
@@ -18,6 +21,11 @@ if [ -n "${DEVELOPER_ID:-}" ]; then
     echo "==> Signing with $DEVELOPER_ID (hardened runtime)"
     codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID" "$APP"
     codesign --verify --strict --verbose=2 "$APP"
+elif [ -n "${SIGN_IDENTITY:-}" ]; then
+    echo "==> Signing with $SIGN_IDENTITY"
+    codesign --force --sign "$SIGN_IDENTITY" "$APP"
+    codesign --verify --strict "$APP"
+    codesign -dr - "$APP" 2>&1 | grep -q 'certificate leaf' || { echo "Not certificate-signed" >&2; exit 1; }
 fi
 
 echo "==> Building $DMG"

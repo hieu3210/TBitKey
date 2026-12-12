@@ -95,7 +95,7 @@ Ví dụ: `Tieengs Vieetj` → *Tiếng Việt*, `dduowngf` → *đường*, `Vi
 
 ### Khắc phục sự cố
 
-- **Không gõ được tiếng Việt (macOS):** kiểm tra TBitKey đã được bật trong *Trợ năng*. Sau khi cập nhật lên phiên bản mới, hãy xóa TBitKey khỏi danh sách Trợ năng (nút **−**) rồi thêm lại. TBitKey sẽ báo trong menu khi gặp trường hợp này.
+- **Không gõ được tiếng Việt (macOS):** kiểm tra TBitKey đã được bật trong *Trợ năng*. Nếu macOS hỏi lại quyền (ví dụ sau khi cập nhật từ bản cũ), chỉ cần bật lại TBitKey trong danh sách: TBitKey tự xóa mục cũ không còn hiệu lực, không cần xóa rồi thêm lại bằng tay. Từ bản 1.0.0-rc.5, các bản cập nhật giữ nguyên quyền này.
 - **Tạm thời không gõ được ở mọi nơi (macOS):** một ứng dụng đang bật *Secure Input* (thường là ô nhập mật khẩu đang mở). TBitKey báo trong menu; đóng ô mật khẩu hoặc ứng dụng đó là gõ lại được.
 - **Không gõ được vào ứng dụng chạy quyền Administrator (Windows):** Windows không cho phần mềm thường gửi phím vào ứng dụng quyền cao hơn. Hãy chạy TBitKey bằng *Run as administrator* khi cần gõ vào các ứng dụng đó.
 - **Trong game, phím W thành Ư:** trên Windows, TBitKey tự gõ tiếng Anh khi game chạy toàn màn hình (tắt được trong trang *Ứng dụng*). Game chạy cửa sổ thì thêm game vào danh sách *luôn gõ tiếng Anh*, hoặc tắt tùy chọn *Gõ w thành ư* trong trang *Kiểu gõ*.
@@ -122,7 +122,7 @@ TBitKey is a free, open-source Vietnamese keyboard for macOS and Windows. It liv
 
 **Use:** press **Ctrl + Shift** (⌃⇧ on macOS) to switch between Vietnamese and English. Click the icon (right-click on Windows) for input method, charset and **Settings…**.
 
-**Troubleshooting:** after an update on macOS, remove TBitKey from Accessibility and add it again. If no app accepts Vietnamese, another app has Secure Input on (an open password field). On Windows, run TBitKey as administrator to type into elevated apps. Report problems at [Issues](https://github.com/hieu3210/TBitKey/issues).
+**Troubleshooting:** if macOS asks for Accessibility access again (after updating from an older build), just switch TBitKey on; it clears its outdated entry itself. From 1.0.0-rc.5 on, updates keep the permission. If no app accepts Vietnamese, another app has Secure Input on (an open password field). On Windows, run TBitKey as administrator to type into elevated apps. Report problems at [Issues](https://github.com/hieu3210/TBitKey/issues).
 
 ---
 

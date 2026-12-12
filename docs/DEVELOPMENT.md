@@ -76,7 +76,8 @@ It writes the app icons (`AppIcon.icns`, `TBitKey.ico`), the menu bar and tray i
 
 Signing runs only when these repository secrets exist:
 
-- **macOS:** `MACOS_CERT_P12` (base64), `MACOS_CERT_PASSWORD`, `MACOS_DEVELOPER_ID`; for notarization also `NOTARY_KEY_P8` (base64), `NOTARY_KEY_ID`, `NOTARY_ISSUER`.
+- **macOS, stable signature (free):** `MACOS_SIGNING_P12` (base64) and `MACOS_SIGNING_PASSWORD`, from `macos/make-signing-cert.sh` (see below).
+- **macOS, Developer ID:** `MACOS_CERT_P12` (base64), `MACOS_CERT_PASSWORD`, `MACOS_DEVELOPER_ID`; for notarization also `NOTARY_KEY_P8` (base64), `NOTARY_KEY_ID`, `NOTARY_ISSUER`. Takes precedence over the self-signed certificate.
 - **Windows:** `WINDOWS_CERT_PFX` (base64), `WINDOWS_CERT_PASSWORD`.
 
 Without them the builds are unsigned (macOS: ad-hoc only), and Gatekeeper and SmartScreen warn on first launch; the release job then adds a warning to the run. [macos/install.sh](../macos/install.sh) installs without the Gatekeeper prompt in the meantime.
@@ -95,7 +96,15 @@ Only a Developer ID signature plus Apple notarization removes it:
    - `NOTARY_KEY_P8`: `base64 -i AuthKey_XXXX.p8 | pbcopy`; `NOTARY_KEY_ID`; `NOTARY_ISSUER`
 5. Tag a release. `package.sh` signs with the hardened runtime, notarizes the DMG and staples the ticket.
 
-A stable Developer ID signature also keeps the Accessibility permission across updates; with ad-hoc builds macOS treats every update as a new app.
+### Keeping the Accessibility permission across updates
+
+An ad-hoc signature changes with every build, so macOS treats each update as a different app: the old Accessibility entry still shows as enabled but no longer applies. Signing every release with the same certificate fixes this, and a self-signed one is enough (it does not remove the Gatekeeper warning on first install):
+
+1. Run `./macos/make-signing-cert.sh` once. It writes `~/.tbitkey-signing/` (certificate with private key, password, base64 copy). Keep that folder private and backed up: a new certificate makes every user grant the permission once more.
+2. Add the repository secrets `MACOS_SIGNING_P12` (`pbcopy < ~/.tbitkey-signing/signing.p12.base64`) and `MACOS_SIGNING_PASSWORD` (`pbcopy < ~/.tbitkey-signing/password.txt`).
+3. Release builds are then signed as "TBitKey Signing"; the workflow warns when a macOS build falls back to ad-hoc signing.
+
+Certificate-signed builds also install updates by themselves (after about two minutes without input). When the app starts without a working permission, it resets its own entry (`tccutil reset Accessibility app.tbitkey.mac`) and asks again, so users only switch it on.
 
 ## Platform notes
 

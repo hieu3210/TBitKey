@@ -2,7 +2,9 @@ name: Release
 
 # Push a tag matching the workspace version (e.g. v1.0.0 or v1.0.0-rc.1) to build,
 # package and publish a GitHub release (versions with a suffix are pre-releases). Signing runs only when its secrets exist:
-#   macOS:   MACOS_CERT_P12 (base64), MACOS_CERT_PASSWORD, MACOS_DEVELOPER_ID,
+#   macOS:   MACOS_SIGNING_P12 (base64), MACOS_SIGNING_PASSWORD: the self-signed certificate
+#            from macos/make-signing-cert.sh, so updates keep the Accessibility permission;
+#            or a Developer ID: MACOS_CERT_P12 (base64), MACOS_CERT_PASSWORD, MACOS_DEVELOPER_ID,
 #            NOTARY_KEY_P8 (base64), NOTARY_KEY_ID, NOTARY_ISSUER
 #   Windows: WINDOWS_CERT_PFX (base64), WINDOWS_CERT_PASSWORD
 on:
@@ -35,6 +37,7 @@ jobs:
     runs-on: macos-latest
     env:
       CERT: ${{ secrets.MACOS_CERT_P12 }}
+      SIGNING: ${{ secrets.MACOS_SIGNING_P12 }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +56,20 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+      - name: Import TBitKey signing certificate
+        if: env.CERT == '' && env.SIGNING != ''
+        env:
+          PASS: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+        run: |
+          KC=$RUNNER_TEMP/sign.keychain-db
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          echo "$SIGNING" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          echo "SIGN_IDENTITY=TBitKey Signing" >> "$GITHUB_ENV"
       - run: ./macos/build.sh universal
       - name: Package (sign + notarize when configured)
         env:
@@ -66,6 +83,9 @@ jobs:
             export NOTARY_KEY="$RUNNER_TEMP/notary.p8"
           fi
           ./macos/package.sh
+          if [ -z "$DEVELOPER_ID" ] && [ -z "${SIGN_IDENTITY:-}" ]; then
+            echo "::warning title=macOS build ad-hoc signed::Users must grant Accessibility again after updating. Add MACOS_SIGNING_P12 / MACOS_SIGNING_PASSWORD (docs/DEVELOPMENT.md)."
+          fi
           if [ -z "$DEVELOPER_ID" ] || [ -z "$NOTARY_KEY_P8" ]; then
             echo "::warning title=macOS build not notarized::Gatekeeper will say Apple could not verify TBitKey is free of malware. Add the Developer ID and notary secrets (docs/DEVELOPMENT.md)."
           fi

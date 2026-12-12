@@ -459,6 +459,10 @@ component UpdatePanel inherits VerticalLayout {
             toggled => { Cfg.changed(); }
         }
     }
+    if Cfg.update-supported && Cfg.check-updates: Hint {
+        text: Tr.t("update.auto.help", Tr.rev);
+        horizontal-alignment: center;
+    }
     if Cfg.update-supported: HorizontalLayout {
         alignment: center;
         spacing: 10px;

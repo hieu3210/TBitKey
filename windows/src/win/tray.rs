@@ -532,7 +532,7 @@ pub(crate) unsafe fn open_update_page() {
 pub unsafe fn start_update_timers(hwnd: HWND) {
     if crate::update::feed().is_some() {
         SetTimer(hwnd, TIMER_UPDATE_FIRST, 10_000, None);
-        SetTimer(hwnd, TIMER_UPDATE, 3_600_000, None);
+        SetTimer(hwnd, TIMER_UPDATE, 60_000, None);
     }
 }
 
@@ -575,7 +575,7 @@ unsafe extern "system" fn wnd_proc(
                 KillTimer(hwnd, TIMER_UPDATE_FIRST);
             }
             if with_app(|a| a.settings.check_updates).unwrap_or(false) {
-                super::update::check_if_due(hwnd);
+                super::update::tick(hwnd);
             }
             0
         }

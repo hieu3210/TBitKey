@@ -4226,25 +4226,25 @@ dependencies = [
 
 [[package]]
 name = "tbitkey-cli"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "tbitkey-core",
 ]
 
 [[package]]
 name = "tbitkey-core"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 
 [[package]]
 name = "tbitkey-setup"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "embed-resource",
 ]
 
 [[package]]
 name = "tbitkey-win"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "embed-resource",
  "serde",

@@ -29,8 +29,6 @@ final class KeyboardHook {
         var text: useconds_t
         static let standard = Timing(backspace: 1000, wait: 3000, text: 1500)
         static let terminal = Timing(backspace: 8000, wait: 25000, text: 8000)
-        /// Spotlight & co. redraw their results on every edit.
-        static let launcher = Timing(backspace: 3000, wait: 6000, text: 3000)
     }
 
     // Written on the main thread, read on the tap thread.
@@ -63,12 +61,16 @@ final class KeyboardHook {
         "company.thebrowser.Browser", "company.thebrowser.dia", "com.operasoftware.Opera",
         "com.vivaldi.Vivaldi", "com.coccoc.Coccoc", "ru.yandex.desktop.yandex-browser",
         "app.zen-browser.zen", "com.openai.atlas",
-        "com.apple.Spotlight", "com.raycast.macos", "com.runningwithcrayons.Alfred",
+        "com.apple.Spotlight", "com.apple.campo", "com.raycast.macos", "com.runningwithcrayons.Alfred",
         "com.microsoft.Excel",
     ]
 
-    /// Launcher panels whose search field completes inline (slower to react).
-    static let launchers: Set<String> = ["com.apple.Spotlight", "com.raycast.macos", "com.runningwithcrayons.Alfred"]
+    /// Launcher panels whose search field completes inline and brings the
+    /// suggestion back after every edit. Spotlight's panel belongs to
+    /// `com.apple.campo` on macOS 26 and later.
+    static let launchers: Set<String> = [
+        "com.apple.Spotlight", "com.apple.campo", "com.raycast.macos", "com.runningwithcrayons.Alfred",
+    ]
 
     /// Terminals read keys as a byte stream and need longer pauses between the
     /// Backspaces and the new text (list from XKey).
@@ -108,10 +110,28 @@ final class KeyboardHook {
                 return id
             }
         }
+        // Spotlight does not answer Accessibility while it opens or loads results
+        // (the first word typed came out wrong); the window server still knows
+        // its panel is on screen.
+        if let id = visibleLauncher() { return id }
         let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
         if pid > 0, let id = bundleId(pid) { return id }
         return frontmost
     }
+    /// A launcher panel on screen (floating windows only), from the window list.
+    private func visibleLauncher() -> String? {
+        let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let windows = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else { return nil }
+        for w in windows {
+            guard (w[kCGWindowLayer as String] as? Int ?? 0) > 0,
+                  let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid > 0,
+                  let id = bundleId(pid), Self.launchers.contains(id)
+            else { continue }
+            return id
+        }
+        return nil
+    }
+
     /// Called on the main thread when the switch hotkey is pressed.
     var onToggle: (() -> Void)?
 
@@ -141,6 +161,22 @@ final class KeyboardHook {
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
+    /// Removes TBitKey's Accessibility entry. An entry made for a build with a
+    /// different code signature (an update, before releases were signed with a
+    /// fixed certificate) still shows as enabled but no longer applies, and the
+    /// user had to remove and re-add the app by hand. After this, the prompt
+    /// adds a fresh entry and switching it on is enough.
+    static func resetPermission() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        p.arguments = ["reset", "Accessibility", id]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return }
+        p.waitUntilExit()
+    }
+
     @discardableResult
     func start() -> Bool {
         if tap != nil { return true }
@@ -155,6 +191,7 @@ final class KeyboardHook {
             CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
             CGEvent.tapEnable(tap: t, enable: true)
             self.tap = t
+            _ = self.visibleLauncher() // the first window-list query is slow (~80 ms): pay it now
             self.runLoop = CFRunLoopGetCurrent()
             ok = true
             ready.signal()
@@ -279,13 +316,26 @@ final class KeyboardHook {
             // later time; keeping our events earlier preserves the order for apps
             // that sort or drop key events by timestamp.
             var stamp = event.timestamp
-            let pause = Self.terminals.contains(app) ? Timing.terminal
-                : Self.launchers.contains(app) ? Timing.launcher : Timing.standard
+            if fix, Self.launchers.contains(app) {
+                // Spotlight & co. bring their suggestion back after each Backspace,
+                // so the next Backspace removes the suggestion instead of a letter
+                // ("tieengs" gave "tieếng"). Replace the suggestion with a
+                // placeholder, select the placeholder and the letters to replace
+                // (moving the selection is not an edit), and type over them.
+                postText("\u{202F}", proxy: proxy, stamp: &stamp)
+                usleep(8000)
+                for _ in 0..<count {
+                    postKey(CGKeyCode(kVK_LeftArrow), flags: .maskShift, proxy: proxy, stamp: &stamp)
+                    usleep(1000)
+                }
+                postText(text, proxy: proxy, stamp: &stamp)
+                usleep(3000)
+                return nil
+            }
+            let pause = Self.terminals.contains(app) ? Timing.terminal : Timing.standard
             if fix {
                 postText("\u{202F}", proxy: proxy, stamp: &stamp)
-                // Launchers update their suggestion asynchronously: wait until the
-                // placeholder has replaced it before deleting anything.
-                usleep(Self.launchers.contains(app) ? 8000 : 1000)
+                usleep(1000)
             }
             for _ in 0..<count {
                 postKey(CGKeyCode(kVK_Delete), proxy: proxy, stamp: &stamp)
@@ -299,10 +349,10 @@ final class KeyboardHook {
         }
     }
 
-    private func postKey(_ code: CGKeyCode, proxy: CGEventTapProxy, stamp: inout CGEventTimestamp) {
+    private func postKey(_ code: CGKeyCode, flags: CGEventFlags = [], proxy: CGEventTapProxy, stamp: inout CGEventTimestamp) {
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
-            e.flags = []
+            e.flags = flags
             stamp &+= 1
             e.timestamp = stamp
             e.tapPostEvent(proxy)

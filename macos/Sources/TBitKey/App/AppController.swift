@@ -49,10 +49,14 @@ final class AppController: ObservableObject {
             if secure != self.secureInput { self.secureInput = secure }
         }
         updater.schedule { [weak self] in self?.settings.checkUpdates ?? false }
-        if KeyboardHook.hasPermission {
+        if KeyboardHook.hasPermission, hook.start() {
             hasPermission = true
-            tapFailed = !hook.start()
         } else {
+            // Not allowed yet, or allowed for an older build only (the entry no
+            // longer matches this app's signature): start from a clean entry so
+            // the user only has to switch TBitKey on.
+            hasPermission = false
+            KeyboardHook.resetPermission()
             KeyboardHook.requestPermission()
             waitForPermission()
         }

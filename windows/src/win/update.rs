@@ -1,5 +1,7 @@
 //! In-app updates from GitHub releases over WinHTTP: check, download, verify
 //! against the release's SHA256SUMS.txt, then install (MSI) or swap the exe (portable).
+//! With automatic updates on, a found update installs itself once the user has
+//! been idle for a while.
 
 use super::wide;
 use crate::update::{self, Release};
@@ -12,6 +14,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Networking::WinHttp::*;
+use windows_sys::Win32::System::SystemInformation::GetTickCount;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -45,15 +49,34 @@ fn set_status(s: Status, hwnd: isize) {
     unsafe { PostMessageW(hwnd as HWND, super::tray::WM_TBK_UPDATE, 0, 0) };
 }
 
-/// Check unless one ran in the last day (for the periodic timer).
-pub fn check_if_due(hwnd: HWND) {
+const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 3600);
+/// No keyboard or mouse input for this long before installing by itself.
+const IDLE_BEFORE_INSTALL_MS: u32 = 120_000;
+
+/// Periodic timer (every minute): check every few hours; install a found
+/// update once the user is idle.
+pub fn tick(hwnd: HWND) {
     let due = LAST_CHECK
         .lock()
-        .map(|l| l.is_none_or(|t| t.elapsed() > Duration::from_secs(86_000)))
+        .map(|l| l.is_none_or(|t| t.elapsed() > CHECK_INTERVAL))
         .unwrap_or(false);
     if due {
         check(hwnd);
+    } else if matches!(status(), Status::Available { .. }) && idle_ms() >= IDLE_BEFORE_INSTALL_MS {
+        install(hwnd);
     }
+}
+
+/// Milliseconds since the last keyboard or mouse input in this session.
+fn idle_ms() -> u32 {
+    let mut info = LASTINPUTINFO {
+        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    if unsafe { GetLastInputInfo(&mut info) } == 0 {
+        return 0;
+    }
+    unsafe { GetTickCount() }.wrapping_sub(info.dwTime)
 }
 
 fn busy(s: &Status) -> bool {
