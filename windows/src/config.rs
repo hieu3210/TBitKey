@@ -17,6 +17,10 @@ pub struct Settings {
     pub telex_brackets: bool,
     pub browser_fix: bool,
     pub macro_enabled: bool,
+    pub emoji_enabled: bool,
+    #[serde(rename = "wToU")]
+    pub w_to_u: bool,
+    pub auto_english_fullscreen: bool,
     pub language: String,
     pub hotkey: String,
     pub launch_at_login: bool,
@@ -38,6 +42,9 @@ impl Default for Settings {
             telex_brackets: false,
             browser_fix: true,
             macro_enabled: true,
+            emoji_enabled: false,
+            w_to_u: true,
+            auto_english_fullscreen: true,
             language: "system".into(),
             hotkey: "ctrl+shift".into(),
             launch_at_login: false,
@@ -85,6 +92,16 @@ impl Settings {
         }
     }
 
+    pub fn emoji_path() -> PathBuf {
+        Self::dir().join("emoji.txt")
+    }
+
+    /// The user's emoji codes, or the built-in list if they never edited it.
+    pub fn load_emoji() -> String {
+        std::fs::read_to_string(Self::emoji_path())
+            .unwrap_or_else(|_| tbitkey_core::emoji::DEFAULTS.to_owned())
+    }
+
     pub fn load_macros() -> String {
         std::fs::read_to_string(Self::macros_path()).unwrap_or_else(|_| {
             let _ = std::fs::create_dir_all(Self::dir());
@@ -109,6 +126,8 @@ impl Settings {
             spell_check: self.spell_check,
             telex_brackets: self.telex_brackets,
             macro_enabled: self.macro_enabled,
+            emoji_enabled: self.emoji_enabled,
+            w_to_u: self.w_to_u,
         }
     }
 }

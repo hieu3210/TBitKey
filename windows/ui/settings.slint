@@ -22,6 +22,9 @@ export global Cfg {
     in-out property <bool> brackets;
     in-out property <bool> browser-fix;
     in-out property <bool> macro-enabled;
+    in-out property <bool> emoji-enabled;
+    in-out property <bool> w-to-u;
+    in-out property <bool> fullscreen-english;
     in-out property <bool> per-app;
     in-out property <bool> login;
     in-out property <int> language;
@@ -48,6 +51,11 @@ export global Cfg {
     callback remove-macro(int);
     callback open-folder();
 
+    in property <[MacroItem]> emojis;
+    callback add-emoji(string, string);
+    callback remove-emoji(int);
+    callback reset-emoji();
+
     in property <[string]> excluded;
     in property <string> current-app;
     callback add-app(string);
@@ -64,6 +72,7 @@ export global Cfg {
     callback check-update();
     callback download-update();
     callback open-release-page();
+    callback open-homepage();
 }
 
 component NavItem inherits Rectangle {
@@ -168,6 +177,11 @@ component TypingPage inherits VerticalLayout {
             title: Tr.t("typing.spell_check", Tr.rev);
             help: Tr.t("typing.spell_check.help", Tr.rev);
             Switch { checked <=> Cfg.spell; toggled => { Cfg.changed(); } }
+        }
+        if Cfg.method == 0: Setting {
+            title: Tr.t("typing.w_to_u", Tr.rev);
+            help: Tr.t("typing.w_to_u.help", Tr.rev);
+            Switch { checked <=> Cfg.w-to-u; toggled => { Cfg.changed(); } }
         }
         if Cfg.method == 0: Setting {
             title: Tr.t("typing.brackets", Tr.rev);
@@ -298,6 +312,60 @@ component MacrosPage inherits VerticalLayout {
     }
 }
 
+component EmojiPage inherits VerticalLayout {
+    spacing: 12px;
+    property <string> new-code;
+    property <string> new-emoji;
+    PageTitle { text: Tr.t("settings.emoji", Tr.rev); }
+    Card {
+        Setting {
+            title: Tr.t("emoji.enable", Tr.rev);
+            help: Tr.t("emoji.hint", Tr.rev);
+            Switch { checked <=> Cfg.emoji-enabled; toggled => { Cfg.changed(); } }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Palette.border;
+        if Cfg.emojis.length == 0: Text {
+            text: Tr.t("emoji.empty", Tr.rev);
+            color: Palette.foreground.transparentize(0.45);
+        }
+        ListView {
+            for m[i] in Cfg.emojis: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 12px;
+                height: 34px;
+                Text { text: m.value; width: 36px; font-size: 18px; vertical-alignment: center; }
+                Text { text: m.key; horizontal-stretch: 1; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                Button { text: Tr.t("macros.remove", Tr.rev); clicked => { Cfg.remove-emoji(i); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; placeholder-text: Tr.t("emoji.code", Tr.rev) + "  (:yay:)"; text <=> root.new-code; }
+        LineEdit { width: 110px; placeholder-text: Tr.t("emoji.value", Tr.rev); text <=> root.new-emoji; }
+        Button {
+            text: Tr.t("macros.add", Tr.rev);
+            primary: true;
+            enabled: root.new-code != "" && root.new-emoji != "";
+            clicked => {
+                Cfg.add-emoji(root.new-code, root.new-emoji);
+                root.new-code = "";
+                root.new-emoji = "";
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: Tr.t("emoji.reset", Tr.rev); clicked => { Cfg.reset-emoji(); } }
+    }
+}
+
 component AppsPage inherits VerticalLayout {
     spacing: 12px;
     property <string> new-app;
@@ -306,6 +374,11 @@ component AppsPage inherits VerticalLayout {
         Setting {
             title: Tr.t("apps.remember", Tr.rev);
             Switch { checked <=> Cfg.per-app; toggled => { Cfg.changed(); } }
+        }
+        Setting {
+            title: Tr.t("apps.fullscreen", Tr.rev);
+            help: Tr.t("apps.fullscreen.help", Tr.rev);
+            Switch { checked <=> Cfg.fullscreen-english; toggled => { Cfg.changed(); } }
         }
     }
     Text { text: Tr.t("apps.excluded", Tr.rev); font-size: 14px; font-weight: 600; }
@@ -347,19 +420,36 @@ component AppsPage inherits VerticalLayout {
     }
 }
 
-component AboutPage inherits VerticalLayout {
+/// Logo, name, version, licence and project link.
+component AboutInfo inherits VerticalLayout {
+    in property <length> logo-size: 112px;
     alignment: center;
-    spacing: 10px;
+    spacing: 8px;
     HorizontalLayout {
         alignment: center;
-        Image { source: Cfg.logo; width: 112px; height: 112px; }
+        Image { source: Cfg.logo; width: root.logo-size; height: root.logo-size; }
     }
-    Text { text: "TBitKey"; font-size: 28px; font-weight: 600; horizontal-alignment: center; }
+    Text { text: "TBitKey"; font-size: 26px; font-weight: 600; horizontal-alignment: center; }
     Text { text: Tr.t("app.tagline", Tr.rev); horizontal-alignment: center; color: Palette.foreground.transparentize(0.35); }
     Text { text: Cfg.version; horizontal-alignment: center; }
     Hint { text: Tr.t("about.engine_windows", Tr.rev); horizontal-alignment: center; }
     Hint { text: Tr.t("about.license", Tr.rev); horizontal-alignment: center; }
-    Rectangle { height: 8px; }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            link := Text {
+                text: Tr.t("about.website", Tr.rev);
+                color: Palette.accent-background;
+            }
+            TouchArea { mouse-cursor: pointer; clicked => { Cfg.open-homepage(); } }
+        }
+    }
+}
+
+/// Automatic check, check / update buttons and status.
+component UpdatePanel inherits VerticalLayout {
+    alignment: center;
+    spacing: 10px;
     if !Cfg.update-supported: Hint { text: Tr.t("update.unavailable", Tr.rev); horizontal-alignment: center; }
     if Cfg.update-supported: HorizontalLayout {
         alignment: center;
@@ -390,19 +480,56 @@ component AboutPage inherits VerticalLayout {
     if Cfg.update-status != "": Text {
         text: Cfg.update-status;
         horizontal-alignment: center;
+        wrap: word-wrap;
         color: Cfg.update-available ? Palette.accent-background : Palette.foreground.transparentize(0.35);
     }
 }
 
-export component SettingsWindow inherits Window {
-    title: "TBitKey";
-    preferred-width: 780px;
-    preferred-height: 560px;
-    min-width: 660px;
-    min-height: 480px;
-    in-out property <int> page: 0;
+component AboutPage inherits VerticalLayout {
+    alignment: center;
+    spacing: 16px;
+    AboutInfo { }
+    UpdatePanel { }
+}
 
-    HorizontalLayout {
+export component SettingsWindow inherits Window {
+    /// 0 = settings with sidebar; 1 = small About window; 2 = small Update window.
+    in-out property <int> mode: 0;
+    in-out property <int> page: 0;
+    title: root.mode == 1 ? Tr.t("about.title", Tr.rev)
+        : root.mode == 2 ? Tr.t("update.title", Tr.rev) : Tr.t("settings.title", Tr.rev);
+    preferred-width: root.mode == 0 ? 800px : 420px;
+    preferred-height: root.mode == 0 ? 580px : root.mode == 1 ? 440px : 320px;
+    min-width: root.mode == 0 ? 680px : 380px;
+    min-height: root.mode == 0 ? 500px : 280px;
+
+    if root.mode == 1: VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        AboutInfo { logo-size: 96px; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            Button { text: Tr.t("menu.check_update", Tr.rev); clicked => { root.mode = 2; } }
+        }
+    }
+    if root.mode == 2: VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            Image { source: Cfg.logo; width: 56px; height: 56px; }
+            VerticalLayout {
+                alignment: center;
+                Text { text: "TBitKey"; font-size: 20px; font-weight: 600; }
+                Text { text: Cfg.version; color: Palette.foreground.transparentize(0.35); }
+            }
+        }
+        UpdatePanel { }
+    }
+    if root.mode == 0: HorizontalLayout {
         Rectangle {
             width: 220px;
             background: Palette.alternate-background;
@@ -421,6 +548,7 @@ export component SettingsWindow inherits Window {
                     "settings.typing",
                     "settings.charset",
                     "settings.macros",
+                    "settings.emoji",
                     "settings.apps",
                     "settings.about",
                 ]: NavItem {
@@ -434,7 +562,7 @@ export component SettingsWindow inherits Window {
                     padding: 8px;
                     spacing: 8px;
                     Text {
-                        text: Cfg.enabled ? Tr.t("menu.vietnamese", Tr.rev) : Tr.t("menu.english", Tr.rev);
+                        text: Tr.t("menu.vietnamese", Tr.rev);
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
@@ -449,8 +577,9 @@ export component SettingsWindow inherits Window {
             if root.page == 1: TypingPage { }
             if root.page == 2: CharsetPage { }
             if root.page == 3: MacrosPage { }
-            if root.page == 4: AppsPage { }
-            if root.page == 5: AboutPage { }
+            if root.page == 4: EmojiPage { }
+            if root.page == 5: AppsPage { }
+            if root.page == 6: AboutPage { }
         }
     }
 }

@@ -217,3 +217,80 @@ fn macros() {
     }
     assert_eq!(screen, "VIỆT NAM ");
 }
+
+/// Types `keys` (with `\u{8}` for Backspace) through `e` and returns the screen.
+fn screen(e: &mut tbitkey_core::Engine, keys: &str) -> String {
+    use tbitkey_core::Output;
+    let mut s: Vec<char> = Vec::new();
+    for ch in keys.chars() {
+        let out = if ch == '\u{8}' {
+            e.process_backspace()
+        } else {
+            e.process_char(ch)
+        };
+        match out {
+            Output::PassThrough if ch == '\u{8}' => {
+                s.pop();
+            }
+            Output::PassThrough => s.push(ch),
+            Output::Replace { backspaces, text } => {
+                let n = s.len().saturating_sub(backspaces);
+                s.truncate(n);
+                s.extend(text.chars());
+            }
+        }
+    }
+    s.into_iter().collect()
+}
+
+fn emoji_engine(on: bool) -> tbitkey_core::Engine {
+    let mut c = cfg(InputMethod::Telex);
+    c.emoji_enabled = on;
+    let mut e = tbitkey_core::Engine::new(c);
+    e.emoji = tbitkey_core::emoji::EmojiTable::with_defaults();
+    e
+}
+
+#[test]
+fn emoji_codes() {
+    for (keys, want) in [
+        (":) ", "🙂 "),
+        ("vui :D ", "vui 😄 "),
+        ("<3 ", "❤️ "),
+        ("(y) ", "👍 "),
+        // Letters inside codes go through Telex first (":fire" shows ":fỉe").
+        (":fire: ", "🔥 "),
+        (":huhu: ", "😭 "),
+        (":cafe: ", "☕ "),
+        (":skull: ", "💀 "),
+        // Vietnamese text emoticons and codes inside words stay text.
+        (":)) ", ":)) "),
+        ("=)) ", "=)) "),
+        (":v ", ":v "),
+        ("a:) ", "a:) "),
+        // Backspace inside a code.
+        (":(\u{8}) ", "🙂 "),
+        ("Tieengs Vieetj :) ", "Tiếng Việt 🙂 "),
+    ] {
+        assert_eq!(screen(&mut emoji_engine(true), keys), want, "keys {keys:?}");
+    }
+    assert_eq!(screen(&mut emoji_engine(false), ":) "), ":) ");
+}
+
+#[test]
+fn w_to_u_option() {
+    assert_eq!(type_text("w", &cfg(InputMethod::Telex)), "ư");
+    let mut c = cfg(InputMethod::Telex);
+    c.w_to_u = false;
+    for (keys, want) in [
+        ("w", "w"),
+        ("wwww", "wwww"),
+        ("wasd", "wasd"),
+        ("uw", "ư"),
+        ("tuw", "tư"),
+        ("nguowif", "người"),
+        ("aw", "ă"),
+    ] {
+        assert_eq!(type_text(keys, &c), want, "keys {keys:?}");
+    }
+}

@@ -13,25 +13,98 @@ slint::include_modules!();
 
 thread_local! {
     static WINDOW: RefCell<Option<SettingsWindow>> = const { RefCell::new(None) };
-    static OPEN_REQUESTED: Cell<bool> = const { Cell::new(false) };
+    static OPEN_REQUESTED: Cell<Option<i32>> = const { Cell::new(None) };
 }
+
+/// What the window shows (`SettingsWindow.mode`).
+pub const MODE_SETTINGS: i32 = 0;
+pub const MODE_ABOUT: i32 = 1;
+pub const MODE_UPDATE: i32 = 2;
+/// Index of the About page in the settings sidebar.
+const PAGE_ABOUT: i32 = 6;
+const HOMEPAGE: &str = "https://github.com/hieu3210/TBitKey";
 
 const LANGS: [&str; 3] = ["system", "vi", "en"];
 
-/// Called from the tray: show the window, or bring it back if already open.
-pub fn request_open() {
+/// Called from the tray: show the window in `mode`, or bring the open one
+/// forward (an open settings window switches to its About page instead).
+pub fn request_open(mode: i32) {
     let shown = WINDOW.with(|w| {
         w.borrow().as_ref().map(|ui| {
+            match (ui.get_mode(), mode) {
+                (MODE_SETTINGS, MODE_SETTINGS) => {}
+                (MODE_SETTINGS, _) => ui.set_page(PAGE_ABOUT),
+                (_, m) => ui.set_mode(m),
+            }
             let _ = ui.show();
+            unsafe { bring_to_front(ui) };
         })
     });
     if shown.is_none() {
-        OPEN_REQUESTED.with(|r| r.set(true));
+        OPEN_REQUESTED.with(|r| r.set(Some(mode)));
     }
 }
 
-pub fn take_open_request() -> bool {
-    OPEN_REQUESTED.with(|r| r.replace(false))
+pub fn take_open_request() -> Option<i32> {
+    OPEN_REQUESTED.with(|r| r.take())
+}
+
+/// Top-level windows of this thread other than the hidden tray window.
+unsafe fn ui_windows() -> Vec<windows_sys::Win32::Foundation::HWND> {
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumThreadWindows, IsWindowVisible};
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let list = &mut *(lparam as *mut Vec<HWND>);
+        if IsWindowVisible(hwnd) != 0 {
+            list.push(hwnd);
+        }
+        1
+    }
+    let tray = with_app(|a| a.hwnd).unwrap_or(std::ptr::null_mut());
+    let mut list: Vec<HWND> = Vec::new();
+    EnumThreadWindows(
+        GetCurrentThreadId(),
+        Some(collect),
+        &mut list as *mut Vec<HWND> as LPARAM,
+    );
+    list.retain(|&h| h != tray);
+    list
+}
+
+/// Title-bar and taskbar icon from the exe's icon resource (16–256 px).
+unsafe fn set_window_icons() {
+    const APP_ICON: usize = 1;
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    let module = GetModuleHandleW(std::ptr::null());
+    let load = |metric_x, metric_y| {
+        LoadImageW(
+            module,
+            APP_ICON as *const u16, // MAKEINTRESOURCE(1)
+            IMAGE_ICON,
+            GetSystemMetrics(metric_x),
+            GetSystemMetrics(metric_y),
+            LR_DEFAULTCOLOR,
+        )
+    };
+    let small = load(SM_CXSMICON, SM_CYSMICON);
+    let big = load(SM_CXICON, SM_CYICON);
+    for hwnd in ui_windows() {
+        if !small.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, small as isize);
+        }
+        if !big.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, big as isize);
+        }
+    }
+}
+
+unsafe fn bring_to_front(_ui: &SettingsWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+    if let Some(&hwnd) = ui_windows().first() {
+        SetForegroundWindow(hwnd);
+    }
 }
 
 /// Re-read settings into an open window (after a change from the tray).
@@ -73,13 +146,25 @@ fn load(ui: &SettingsWindow) {
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect();
                 macros.sort();
-                (a.settings.clone(), a.lang, macros, a.current_app.clone())
+                let emojis: Vec<(String, String)> = a
+                    .engine
+                    .emoji
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                (
+                    a.settings.clone(),
+                    a.lang,
+                    macros,
+                    a.current_app.clone(),
+                    emojis,
+                )
             })
         })
     }) else {
         return;
     };
-    let (s, l, macros, current_app) = snapshot;
+    let (s, l, macros, current_app, emojis) = snapshot;
 
     let tr = ui.global::<Tr>();
     tr.set_rev(tr.get_rev() + 1);
@@ -105,6 +190,18 @@ fn load(ui: &SettingsWindow) {
     cfg.set_brackets(s.telex_brackets);
     cfg.set_browser_fix(s.browser_fix);
     cfg.set_macro_enabled(s.macro_enabled);
+    cfg.set_emoji_enabled(s.emoji_enabled);
+    cfg.set_w_to_u(s.w_to_u);
+    cfg.set_fullscreen_english(s.auto_english_fullscreen);
+    cfg.set_emojis(ModelRc::new(VecModel::from(
+        emojis
+            .into_iter()
+            .map(|(k, v)| MacroItem {
+                key: k.into(),
+                value: v.into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
     cfg.set_per_app(s.remember_per_app);
     cfg.set_login(s.launch_at_login);
     cfg.set_language(index_of(&LANGS, &s.language.as_str()));
@@ -223,6 +320,9 @@ fn store(ui: &SettingsWindow) {
         s.telex_brackets = cfg.get_brackets();
         s.browser_fix = cfg.get_browser_fix();
         s.macro_enabled = cfg.get_macro_enabled();
+        s.emoji_enabled = cfg.get_emoji_enabled();
+        s.w_to_u = cfg.get_w_to_u();
+        s.auto_english_fullscreen = cfg.get_fullscreen_english();
         s.remember_per_app = cfg.get_per_app();
         s.launch_at_login = login;
         s.check_updates = cfg.get_check_updates();
@@ -248,11 +348,19 @@ fn save_macros() {
     });
 }
 
-pub fn open() {
+fn save_emoji() {
+    with_app(|a| {
+        let _ = std::fs::create_dir_all(Settings::dir());
+        let _ = std::fs::write(Settings::emoji_path(), a.engine.emoji.to_text());
+    });
+}
+
+pub fn open(mode: i32) {
     let ui = match SettingsWindow::new() {
         Ok(ui) => ui,
         Err(_) => return,
     };
+    ui.set_mode(mode);
     ui.global::<Tr>().on_t(|key, _rev| lang().t(&key).into());
     load(&ui);
 
@@ -308,6 +416,41 @@ pub fn open() {
     });
     cfg.on_open_folder(|| unsafe { tray::open_config_dir() });
     let w = ui.as_weak();
+    cfg.on_add_emoji(move |k, v| {
+        with_app(|a| a.engine.emoji.set(&k, &v));
+        save_emoji();
+        if let Some(ui) = w.upgrade() {
+            load(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    cfg.on_remove_emoji(move |i| {
+        if let Some(ui) = w.upgrade() {
+            let key = ui
+                .global::<Cfg>()
+                .get_emojis()
+                .row_data(i as usize)
+                .map(|m| m.key);
+            if let Some(k) = key {
+                with_app(|a| a.engine.emoji.remove(&k));
+                save_emoji();
+            }
+            load(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    cfg.on_reset_emoji(move || {
+        let _ = std::fs::remove_file(Settings::emoji_path());
+        with_app(|a| {
+            a.engine.emoji.clear();
+            a.engine.emoji.load_text(tbitkey_core::emoji::DEFAULTS);
+        });
+        if let Some(ui) = w.upgrade() {
+            load(&ui);
+        }
+    });
+    cfg.on_open_homepage(|| unsafe { tray::open_url(HOMEPAGE) });
+    let w = ui.as_weak();
     cfg.on_check_update(move || {
         if let Some(hwnd) = with_app(|a| a.hwnd) {
             super::update::check(hwnd);
@@ -356,6 +499,12 @@ pub fn open() {
 
     if ui.show().is_err() {
         return;
+    }
+    unsafe { set_window_icons() };
+    if mode == MODE_UPDATE && crate::update::feed().is_some() {
+        if let Some(hwnd) = with_app(|a| a.hwnd) {
+            super::update::check(hwnd);
+        }
     }
     WINDOW.with(|cell| *cell.borrow_mut() = Some(ui));
     // Returns when the window is closed.

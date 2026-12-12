@@ -29,6 +29,8 @@ final class KeyboardHook {
         var text: useconds_t
         static let standard = Timing(backspace: 1000, wait: 3000, text: 1500)
         static let terminal = Timing(backspace: 8000, wait: 25000, text: 8000)
+        /// Spotlight & co. redraw their results on every edit.
+        static let launcher = Timing(backspace: 3000, wait: 6000, text: 3000)
     }
 
     // Written on the main thread, read on the tap thread.
@@ -65,6 +67,9 @@ final class KeyboardHook {
         "com.microsoft.Excel",
     ]
 
+    /// Launcher panels whose search field completes inline (slower to react).
+    static let launchers: Set<String> = ["com.apple.Spotlight", "com.raycast.macos", "com.runningwithcrayons.Alfred"]
+
     /// Terminals read keys as a byte stream and need longer pauses between the
     /// Backspaces and the new text (list from XKey).
     static let terminals: Set<String> = [
@@ -75,18 +80,37 @@ final class KeyboardHook {
 
     /// Bundle ids by pid (tap thread only).
     private var bundleCache: [pid_t: String] = [:]
+    private let systemWide: AXUIElement = {
+        let e = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(e, 0.05)
+        return e
+    }()
 
-    /// The app that will receive `event`. Spotlight and other panels take key
-    /// focus without becoming the frontmost app, so the event's target process
-    /// is asked first.
-    private func receiver(of event: CGEvent) -> String {
-        let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
-        guard pid > 0 else { return frontmost }
+    private func bundleId(_ pid: pid_t) -> String? {
         if let id = bundleCache[pid] { return id }
-        let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? frontmost
+        guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return nil }
         if bundleCache.count > 64 { bundleCache.removeAll() }
         bundleCache[pid] = id
         return id
+    }
+
+    /// The app with keyboard focus. Spotlight, Raycast and Alfred panels take
+    /// focus without becoming the frontmost app, and session-level key events
+    /// often name no target process, so Accessibility is asked first. Only
+    /// called when text is replaced, not for every key.
+    private func receiver(of event: CGEvent) -> String {
+        var value: CFTypeRef?
+        if AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &value) == .success,
+           let v = value, CFGetTypeID(v) == AXUIElementGetTypeID() {
+            var pid: pid_t = 0
+            // swiftlint:disable:next force_cast
+            if AXUIElementGetPid(v as! AXUIElement, &pid) == .success, pid > 0, let id = bundleId(pid) {
+                return id
+            }
+        }
+        let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
+        if pid > 0, let id = bundleId(pid) { return id }
+        return frontmost
     }
     /// Called on the main thread when the switch hotkey is pressed.
     var onToggle: (() -> Void)?
@@ -255,10 +279,13 @@ final class KeyboardHook {
             // later time; keeping our events earlier preserves the order for apps
             // that sort or drop key events by timestamp.
             var stamp = event.timestamp
-            let pause = Self.terminals.contains(app) ? Timing.terminal : Timing.standard
+            let pause = Self.terminals.contains(app) ? Timing.terminal
+                : Self.launchers.contains(app) ? Timing.launcher : Timing.standard
             if fix {
                 postText("\u{202F}", proxy: proxy, stamp: &stamp)
-                usleep(1000)
+                // Launchers update their suggestion asynchronously: wait until the
+                // placeholder has replaced it before deleting anything.
+                usleep(Self.launchers.contains(app) ? 8000 : 1000)
             }
             for _ in 0..<count {
                 postKey(CGKeyCode(kVK_Delete), proxy: proxy, stamp: &stamp)

@@ -72,6 +72,7 @@ final class AppController: ObservableObject {
         l10n.setLanguage(settings.language)
         engine.apply(settings)
         engine.setMacros(settings.macros)
+        engine.setEmojis(settings.emojis)
         hook.hotkey = settings.hotkey
         hook.autocompleteFix = settings.browserFix
         hook.frontmost = currentApp ?? ""

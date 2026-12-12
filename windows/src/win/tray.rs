@@ -1,5 +1,6 @@
 //! Tray icon (V/E), its menu, and the hidden window that receives messages.
 
+use super::settings::{MODE_ABOUT, MODE_SETTINGS, MODE_UPDATE};
 use super::{wide, App, APP};
 use crate::config::Settings;
 use std::ptr::{null, null_mut};
@@ -33,13 +34,13 @@ const CMD_BRACKETS: usize = 33;
 const CMD_PER_APP: usize = 34;
 const CMD_BROWSER: usize = 36;
 const CMD_LOGIN: usize = 35;
-const CMD_LANG: usize = 40; // + 0 system, 1 vi, 2 en
-const CMD_HOTKEY: usize = 50; // + index
+const CMD_EMOJI: usize = 37;
+const CMD_W_TO_U: usize = 38;
+const CMD_FULLSCREEN: usize = 39;
 const CMD_CLIPBOARD: usize = 60;
-const CMD_OPEN_DIR: usize = 61;
-const CMD_RELOAD: usize = 62;
 const CMD_SETTINGS: usize = 63;
 const CMD_UPDATE: usize = 64;
+const CMD_ABOUT: usize = 65;
 const CMD_QUIT: usize = 99;
 
 pub(crate) const METHODS: [(InputMethod, &str); 4] = [
@@ -279,21 +280,7 @@ unsafe fn show_menu(hwnd: HWND) {
             .map(|h| h.1)
             .unwrap_or("");
         use super::update::Status;
-        let item = match super::update::status() {
-            Status::Available { version, .. } => Some((l.t1("menu.update", &version), true)),
-            Status::Downloading { version, percent } => Some((
-                format!("{} {percent}%", l.t1("update.downloading", &version)),
-                false,
-            )),
-            Status::Installing => Some((l.t("update.installing"), false)),
-            Status::InstallFailed { .. } => Some((l.t("menu.update_failed"), true)),
-            _ => None,
-        };
-        if let Some((text, enabled)) = item {
-            let flags = MF_STRING | if enabled { 0 } else { MF_GRAYED };
-            AppendMenuW(menu, flags, CMD_UPDATE, wide(&text).as_ptr());
-            AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        }
+        // Same order as the macOS menu.
         append(
             menu,
             CMD_TOGGLE,
@@ -317,49 +304,46 @@ unsafe fn show_menu(hwnd: HWND) {
         let o = CreatePopupMenu();
         append(o, CMD_MODERN, &l.t("typing.modern_tone"), s.modern_tone);
         append(o, CMD_SPELL, &l.t("typing.spell_check"), s.spell_check);
-        append(o, CMD_BRACKETS, &l.t("typing.brackets"), s.telex_brackets);
+        if s.method() == InputMethod::Telex {
+            append(o, CMD_W_TO_U, &l.t("typing.w_to_u"), s.w_to_u);
+            append(o, CMD_BRACKETS, &l.t("typing.brackets"), s.telex_brackets);
+        }
         append(o, CMD_BROWSER, &l.t("typing.browser_fix"), s.browser_fix);
+        AppendMenuW(o, MF_SEPARATOR, 0, null());
         append(o, CMD_MACRO, &l.t("macros.enable"), s.macro_enabled);
+        append(o, CMD_EMOJI, &l.t("emoji.enable"), s.emoji_enabled);
+        AppendMenuW(o, MF_SEPARATOR, 0, null());
         append(o, CMD_PER_APP, &l.t("apps.remember"), s.remember_per_app);
+        append(
+            o,
+            CMD_FULLSCREEN,
+            &l.t("apps.fullscreen"),
+            s.auto_english_fullscreen,
+        );
         append(
             o,
             CMD_LOGIN,
             &l.t("general.launch_at_login"),
             s.launch_at_login,
         );
-        AppendMenuW(o, MF_SEPARATOR, 0, null());
-        let hkm = CreatePopupMenu();
-        for (i, (id, label)) in HOTKEYS.iter().enumerate() {
-            append(hkm, CMD_HOTKEY + i, label, s.hotkey == *id);
-        }
-        submenu(o, hkm, &l.t("general.hotkey"));
-        let lm = CreatePopupMenu();
-        append(
-            lm,
-            CMD_LANG,
-            &l.t("general.language.system"),
-            s.language == "system",
-        );
-        append(
-            lm,
-            CMD_LANG + 1,
-            &l.t("general.language.vi"),
-            s.language == "vi",
-        );
-        append(
-            lm,
-            CMD_LANG + 2,
-            &l.t("general.language.en"),
-            s.language == "en",
-        );
-        submenu(o, lm, &l.t("general.language"));
         submenu(menu, o, &l.t("menu.options"));
 
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        append(menu, CMD_SETTINGS, &l.t("menu.settings"), false);
         append(menu, CMD_CLIPBOARD, &l.t("menu.convert_clipboard"), false);
-        append(menu, CMD_OPEN_DIR, &l.t("menu.open_config"), false);
-        append(menu, CMD_RELOAD, &l.t("menu.reload"), false);
+        append(menu, CMD_SETTINGS, &l.t("menu.settings"), false);
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        append(menu, CMD_ABOUT, &l.t("menu.about"), false);
+        // "Check for updates…" turns into "Update to x…" / progress when relevant.
+        let update = match super::update::status() {
+            Status::Available { version, .. } => format!("⬆ {}…", l.t1("menu.update", &version)),
+            Status::Downloading { version, percent } => {
+                format!("{} {percent}%", l.t1("update.downloading", &version))
+            }
+            Status::Installing => l.t("update.installing"),
+            Status::InstallFailed { .. } => l.t("menu.update_failed"),
+            _ => l.t("menu.check_update"),
+        };
+        append(menu, CMD_UPDATE, &update, false);
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         append(menu, CMD_QUIT, &l.t("menu.quit"), false);
     });
@@ -403,19 +387,17 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
             convert_clipboard(hwnd, from);
             return;
         }
-        CMD_OPEN_DIR => {
-            open_config_dir();
+        CMD_SETTINGS => {
+            PostMessageW(hwnd, WM_TBK_SETTINGS, MODE_SETTINGS as usize, 0);
             return;
         }
-        CMD_SETTINGS => {
-            PostMessageW(hwnd, WM_TBK_SETTINGS, 0, 0);
+        CMD_ABOUT => {
+            PostMessageW(hwnd, WM_TBK_SETTINGS, MODE_ABOUT as usize, 0);
             return;
         }
         CMD_UPDATE => {
-            match super::update::status() {
-                super::update::Status::Available { .. } => super::update::install(hwnd),
-                _ => open_update_page(),
-            }
+            // The small update window checks on open and offers "Update now".
+            PostMessageW(hwnd, WM_TBK_SETTINGS, MODE_UPDATE as usize, 0);
             return;
         }
         _ => {}
@@ -427,26 +409,20 @@ unsafe fn command(hwnd: HWND, cmd: usize) {
                 app.toggle();
                 return;
             }
-            CMD_RELOAD => {
-                app.reload();
-            }
             c if (CMD_METHOD..CMD_METHOD + METHODS.len()).contains(&c) => {
                 s.input_method = METHODS[c - CMD_METHOD].0.name().into();
             }
             c if (CMD_CHARSET..CMD_CHARSET + CHARSETS.len()).contains(&c) => {
                 s.charset = CHARSETS[c - CMD_CHARSET].0.name().into();
             }
-            c if (CMD_HOTKEY..CMD_HOTKEY + HOTKEYS.len()).contains(&c) => {
-                s.hotkey = HOTKEYS[c - CMD_HOTKEY].0.into();
-            }
-            c if (CMD_LANG..CMD_LANG + 3).contains(&c) => {
-                s.language = ["system", "vi", "en"][c - CMD_LANG].into();
-            }
             CMD_MODERN => s.modern_tone = !s.modern_tone,
             CMD_SPELL => s.spell_check = !s.spell_check,
             CMD_BRACKETS => s.telex_brackets = !s.telex_brackets,
             CMD_BROWSER => s.browser_fix = !s.browser_fix,
             CMD_MACRO => s.macro_enabled = !s.macro_enabled,
+            CMD_EMOJI => s.emoji_enabled = !s.emoji_enabled,
+            CMD_W_TO_U => s.w_to_u = !s.w_to_u,
+            CMD_FULLSCREEN => s.auto_english_fullscreen = !s.auto_english_fullscreen,
             CMD_PER_APP => s.remember_per_app = !s.remember_per_app,
             CMD_LOGIN => {
                 s.launch_at_login = !s.launch_at_login;
@@ -524,6 +500,17 @@ unsafe fn convert_clipboard(hwnd: HWND, from: Charset) {
     }
 }
 
+pub(crate) unsafe fn open_url(url: &str) {
+    ShellExecuteW(
+        null_mut(),
+        wide("open").as_ptr(),
+        wide(url).as_ptr(),
+        null(),
+        null(),
+        SW_SHOWNORMAL,
+    );
+}
+
 /// Opens the release page of an available update in the browser.
 pub(crate) unsafe fn open_update_page() {
     use super::update::Status;
@@ -580,7 +567,7 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TBK_SETTINGS => {
-            super::settings::request_open();
+            super::settings::request_open(wparam as i32);
             0
         }
         WM_TIMER if wparam == TIMER_UPDATE_FIRST || wparam == TIMER_UPDATE => {

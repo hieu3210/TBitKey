@@ -63,6 +63,12 @@ jobs:
           $arch = if ('${{ matrix.target }}' -like 'aarch64*') { 'arm64' } else { 'x64' }
           windows\installer\build-msi.ps1 -Version 0.0.0 -Arch $arch `
             -Exe target\${{ matrix.target }}\release\TBitKey.exe -Out target\TBitKey-ci-$arch.msi
+      - name: Build setup.exe
+        shell: pwsh
+        run: |
+          $arch = if ('${{ matrix.target }}' -like 'aarch64*') { 'arm64' } else { 'x64' }
+          $env:TBITKEY_MSI = (Resolve-Path "target\TBitKey-ci-$arch.msi").Path
+          cargo build --release -p tbitkey-setup --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: TBitKey-Windows-${{ matrix.target }}

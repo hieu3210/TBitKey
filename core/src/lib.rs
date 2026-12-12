@@ -5,11 +5,13 @@
 //! * [`engine::Engine`] turns keystrokes into edits (Telex, Simple Telex, VNI, VIQR).
 //! * [`charset`] encodes/decodes Unicode, Unicode composite, TCVN3, VNI-Windows, VIQR.
 //! * [`macros::MacroTable`] does text expansion (gõ tắt).
+//! * [`emoji::EmojiTable`] turns codes such as `:)` or `:huhu:` into emoji.
 //! * [`ffi`] exposes a small C ABI (`include/tbitkey.h`).
 //!
 //! Licensed under GPL-3.0-or-later.
 
 pub mod charset;
+pub mod emoji;
 pub mod engine;
 pub mod english;
 pub mod ffi;

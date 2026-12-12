@@ -7,6 +7,7 @@
 //! (`ss`, `aaa`, `ww`) and English restore simple and always consistent.
 
 use crate::charset::{encode, Charset};
+use crate::emoji::EmojiTable;
 use crate::input_method::{apply_key, InputMethod};
 use crate::letter::decompose;
 use crate::letter::{Mark, Tone};
@@ -27,6 +28,11 @@ pub struct Config {
     /// Telex `[` → ơ, `]` → ư.
     pub telex_brackets: bool,
     pub macro_enabled: bool,
+    /// Typing an emoji code (`:)`, `:huhu:`) then Space inserts the emoji.
+    pub emoji_enabled: bool,
+    /// Telex: a `w` with no vowel to mark types ư ("w" → "ư", "tw" → "tư").
+    /// Off: only `uw`, `ow`, `aw` mark vowels, so W stays W (games, WASD).
+    pub w_to_u: bool,
 }
 
 impl Default for Config {
@@ -38,6 +44,8 @@ impl Default for Config {
             spell_check: true,
             telex_brackets: false,
             macro_enabled: false,
+            emoji_enabled: false,
+            w_to_u: true,
         }
     }
 }
@@ -55,6 +63,7 @@ pub enum Output {
 pub struct Engine {
     pub config: Config,
     pub macros: MacroTable,
+    pub emoji: EmojiTable,
     enabled: bool,
     raw: Vec<char>,
     /// Unicode form of what is on screen for the current word.
@@ -64,7 +73,17 @@ pub struct Engine {
     /// (raw length, logical text) after each key: used for backspace.
     history: Vec<(usize, String)>,
     syl: Syllable,
+    /// Keys typed since the last whitespace, and how many characters they put
+    /// on screen: an emoji code is matched against the keys and replaces the
+    /// characters (which may differ, e.g. Telex shows ":fỉe" for ":fire").
+    typed: String,
+    screen_len: usize,
+    /// More was typed than any code is long: no emoji until the next space.
+    typed_overflow: bool,
 }
+
+/// Longest emoji code tracked (in keys).
+const MAX_CODE: usize = 24;
 
 impl Engine {
     pub fn new(config: Config) -> Self {
@@ -92,10 +111,59 @@ impl Engine {
     /// Forget the current word (call on mouse click, arrow keys, focus change,
     /// shortcuts with Cmd/Ctrl/Alt …).
     pub fn reset(&mut self) {
+        self.end_word();
+        self.clear_typed();
+    }
+
+    /// The word ended (punctuation, space): keep what was typed for emoji codes.
+    fn end_word(&mut self) {
         self.raw.clear();
         self.logical.clear();
         self.shown.clear();
         self.history.clear();
+    }
+
+    fn clear_typed(&mut self) {
+        self.typed.clear();
+        self.screen_len = 0;
+        self.typed_overflow = false;
+    }
+
+    /// Record a key and what it did on screen (for emoji codes).
+    fn track(&mut self, key: Option<char>, out: &Output) {
+        match key {
+            Some(k) => {
+                if self.typed.chars().count() >= MAX_CODE {
+                    self.typed_overflow = true;
+                } else {
+                    self.typed.push(k);
+                }
+            }
+            None => {
+                self.typed.pop();
+            }
+        }
+        self.screen_len = match out {
+            Output::PassThrough if key.is_some() => self.screen_len + 1,
+            Output::PassThrough => self.screen_len.saturating_sub(1),
+            Output::Replace { backspaces, text } => {
+                self.screen_len.saturating_sub(*backspaces) + text.chars().count()
+            }
+        };
+    }
+
+    /// Space after an emoji code: replace the code with the emoji.
+    fn emoji_for_typed(&self, key: char) -> Option<Output> {
+        if !self.config.emoji_enabled || self.typed_overflow || self.typed.is_empty() {
+            return None;
+        }
+        let emoji = self.emoji.get(&self.typed)?;
+        let mut text = emoji.to_owned();
+        text.push(key);
+        Some(Output::Replace {
+            backspaces: self.screen_len,
+            text,
+        })
     }
 
     /// The current word as Unicode text.
@@ -108,6 +176,19 @@ impl Engine {
         if !self.enabled {
             return Output::PassThrough;
         }
+        if key.is_whitespace() {
+            let out = self
+                .emoji_for_typed(key)
+                .unwrap_or_else(|| self.word_break(key));
+            self.reset();
+            return out;
+        }
+        let out = self.process_word_char(key);
+        self.track(Some(key), &out);
+        out
+    }
+
+    fn process_word_char(&mut self, key: char) -> Output {
         let has_vowel = self
             .logical
             .chars()
@@ -123,22 +204,32 @@ impl Engine {
             self.show(logical, Some(key))
         } else {
             let out = self.word_break(key);
-            self.reset();
+            self.end_word();
             out
         }
     }
 
     /// Handles Backspace.
     pub fn process_backspace(&mut self) -> Output {
-        if !self.enabled || self.logical.is_empty() {
+        if !self.enabled {
             self.reset();
+            return Output::PassThrough;
+        }
+        let out = self.backspace_in_word();
+        self.track(None, &out);
+        out
+    }
+
+    fn backspace_in_word(&mut self) -> Output {
+        if self.logical.is_empty() {
+            self.end_word();
             return Output::PassThrough;
         }
         let mut target = self.logical.clone();
         target.pop();
         if target.is_empty() {
             let out = self.diff_to("");
-            self.reset();
+            self.end_word();
             return out;
         }
         // Prefer an earlier state that showed exactly `target`.
@@ -215,7 +306,13 @@ impl Engine {
         }
         self.syl.clear();
         for &k in &self.raw {
-            apply_key(&mut self.syl, k, cfg.input_method, cfg.telex_brackets);
+            apply_key(
+                &mut self.syl,
+                k,
+                cfg.input_method,
+                cfg.telex_brackets,
+                cfg.w_to_u,
+            );
             // After an explicit undo (ss, aaa, a11 …) the user wants literal
             // text, so the word is no longer checked.
             if cfg.spell_check && self.syl.locks == 0 && !self.syl.is_plausible() {

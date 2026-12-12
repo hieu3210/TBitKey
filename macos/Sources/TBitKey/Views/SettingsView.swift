@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, typing, charset, macros, apps, about
+    case general, typing, charset, macros, emoji, apps, about
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -10,6 +10,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .typing: return "keyboard"
         case .charset: return "textformat.abc"
         case .macros: return "text.badge.plus"
+        case .emoji: return "face.smiling"
         case .apps: return "square.grid.2x2"
         case .about: return "info.circle"
         }
@@ -28,6 +29,9 @@ final class UIState: ObservableObject {
     @Published var newKey = ""
     @Published var newValue = ""
     @Published var macroSelection = Set<Macro.ID>()
+    @Published var newCode = ""
+    @Published var newEmoji = ""
+    @Published var emojiSelection = Set<Macro.ID>()
     @Published var appSelection = Set<String>()
 }
 
@@ -51,6 +55,7 @@ struct SettingsView: View {
                     case .typing: TypingPage()
                     case .charset: CharsetPage()
                     case .macros: MacrosPage()
+                    case .emoji: EmojiPage()
                     case .apps: AppsPage()
                     case .about: AboutPage()
                     }
@@ -130,6 +135,10 @@ struct TypingPage: View {
                 Text(l10n.t("typing.spell_check.help"))
             }
             if settings.inputMethod == .telex {
+                Toggle(isOn: $settings.wToU) {
+                    Text(l10n.t("typing.w_to_u"))
+                    Text(l10n.t("typing.w_to_u.help"))
+                }
                 Toggle(l10n.t("typing.brackets"), isOn: $settings.telexBrackets)
             }
             Toggle(isOn: $settings.browserFix) {
@@ -145,7 +154,7 @@ struct TypingPage: View {
                         .textSelection(.enabled)
                 }
                 // Re-render when options change.
-                .id("\(settings.inputMethod)\(settings.modernTone)\(settings.spellCheck)\(settings.telexBrackets)")
+                .id("\(settings.inputMethod)\(settings.modernTone)\(settings.spellCheck)\(settings.telexBrackets)\(settings.wToU)")
             }
         }
         .formStyle(.grouped)
@@ -262,6 +271,52 @@ struct MacrosPage: View {
     }
 }
 
+struct EmojiPage: View {
+    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var l10n: L10n
+    @ObservedObject private var ui = UIState.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(l10n.t("emoji.enable"), isOn: $settings.emojiEnabled)
+            Text(l10n.t("emoji.hint")).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Table(settings.emojis, selection: $ui.emojiSelection) {
+                TableColumn(l10n.t("emoji.value")) { Text($0.value).font(.title3) }.width(60)
+                TableColumn(l10n.t("emoji.code")) { Text($0.key).monospaced() }
+            }
+            .overlay { if settings.emojis.isEmpty { Text(l10n.t("emoji.empty")).foregroundStyle(.secondary) } }
+            HStack {
+                TextField(l10n.t("emoji.code") + "  (:yay:)", text: $ui.newCode)
+                TextField(l10n.t("emoji.value"), text: $ui.newEmoji).frame(width: 90)
+                Button(l10n.t("macros.add")) { add() }
+                    .disabled(ui.newCode.trimmingCharacters(in: .whitespaces).isEmpty
+                        || ui.newCode.contains(" ") || ui.newEmoji.isEmpty)
+                    .keyboardShortcut(.defaultAction)
+                Button(l10n.t("macros.remove")) {
+                    settings.emojis.removeAll { ui.emojiSelection.contains($0.id) }
+                    ui.emojiSelection.removeAll()
+                }
+                .disabled(ui.emojiSelection.isEmpty)
+            }
+            Button(l10n.t("emoji.reset")) { settings.resetEmojis() }
+        }
+        .padding(20)
+    }
+
+    private func add() {
+        let code = ui.newCode.trimmingCharacters(in: .whitespaces)
+        let emoji = ui.newEmoji.trimmingCharacters(in: .whitespaces)
+        if let i = settings.emojis.firstIndex(where: { $0.key == code }) {
+            settings.emojis[i].value = emoji
+        } else {
+            settings.emojis.append(Macro(key: code, value: emoji))
+        }
+        ui.newCode = ""
+        ui.newEmoji = ""
+    }
+}
+
 struct AppsPage: View {
     @EnvironmentObject var settings: Settings
     @EnvironmentObject var l10n: L10n
@@ -312,20 +367,46 @@ struct AppsPage: View {
 }
 
 struct AboutPage: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            AboutInfo(iconSize: 96)
+            Divider().frame(width: 280)
+            UpdatePanel()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Icon, name, version, licence and project link (About page and About window).
+struct AboutInfo: View {
+    @EnvironmentObject var l10n: L10n
+    var iconSize: CGFloat = 96
+    static let homepage = URL(string: "https://github.com/hieu3210/TBitKey")!
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: iconSize, height: iconSize)
+            Text("TBitKey").font(.largeTitle.weight(.semibold))
+            Text(l10n.t("app.tagline")).foregroundStyle(.secondary)
+            Text(l10n.t("about.version", Updater.currentVersion)).font(.callout)
+            Text(l10n.t("about.engine")).font(.caption).foregroundStyle(.secondary)
+            Text(l10n.t("about.license")).font(.caption).foregroundStyle(.secondary)
+            Link(l10n.t("about.website"), destination: Self.homepage).font(.callout)
+        }
+        .multilineTextAlignment(.center)
+    }
+}
+
+/// Automatic check, check / update buttons, progress and status.
+struct UpdatePanel: View {
     @EnvironmentObject var app: AppController
     @EnvironmentObject var settings: Settings
     @EnvironmentObject var l10n: L10n
 
     var body: some View {
         VStack(spacing: 10) {
-            Spacer()
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("TBitKey").font(.largeTitle.weight(.semibold))
-            Text(l10n.t("app.tagline")).foregroundStyle(.secondary)
-            Text(l10n.t("about.version", Updater.currentVersion)).font(.callout)
-            Text(l10n.t("about.engine")).font(.caption).foregroundStyle(.secondary)
-            Text(l10n.t("about.license")).font(.caption).foregroundStyle(.secondary)
-            Divider().frame(width: 280).padding(.vertical, 6)
             if Updater.feed == nil {
                 Text(l10n.t("update.unavailable")).font(.caption).foregroundStyle(.secondary)
             } else {
@@ -333,19 +414,17 @@ struct AboutPage: View {
                 HStack {
                     Button(l10n.t("update.check")) { app.updater.check() }
                         .disabled(app.updater.isBusy)
-                    updateStatus
+                    status
                 }
                 if case .available = app.updater.status {
                     Text(l10n.t("update.reauth_note")).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).frame(maxWidth: 360)
                 }
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private var updateStatus: some View {
+    @ViewBuilder private var status: some View {
         switch app.updater.status {
         case .idle: EmptyView()
         case .checking: ProgressView().controlSize(.small)
@@ -365,5 +444,51 @@ struct AboutPage: View {
             Text(l10n.t("update.install_failed")).foregroundStyle(.red)
             Button(l10n.t("update.download")) { NSWorkspace.shared.open(url) }
         }
+    }
+}
+
+/// Small About window (menu → About TBitKey…).
+struct AboutWindowView: View {
+    @EnvironmentObject var l10n: L10n
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 18) {
+            AboutInfo(iconSize: 96)
+            Button(l10n.t("menu.check_update")) { openWindow(id: "update") }
+        }
+        .padding(28)
+        .frame(width: 380)
+        .navigationTitle(l10n.t("about.title"))
+    }
+}
+
+/// Small update window (menu → Check for Updates…): checks when it opens.
+struct UpdateWindowView: View {
+    @EnvironmentObject var app: AppController
+    @EnvironmentObject var l10n: L10n
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
+                VStack(alignment: .leading) {
+                    Text("TBitKey").font(.title2.weight(.semibold))
+                    Text(l10n.t("about.version", Updater.currentVersion)).foregroundStyle(.secondary)
+                }
+            }
+            UpdatePanel()
+        }
+        .padding(24)
+        .frame(width: 440)
+        .navigationTitle(l10n.t("update.title"))
+        .onAppear {
+            if Updater.feed != nil, !app.updater.isBusy, !isAvailable { app.updater.check() }
+        }
+    }
+
+    private var isAvailable: Bool {
+        if case .available = app.updater.status { return true }
+        return false
     }
 }

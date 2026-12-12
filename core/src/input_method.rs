@@ -132,7 +132,8 @@ fn classify(method: InputMethod, key: char, brackets: bool) -> Action {
 }
 
 /// Applies one keystroke to the syllable.
-pub fn apply_key(syl: &mut Syllable, key: char, method: InputMethod, brackets: bool) {
+/// `w_to_u`: Telex `w` with no vowel to mark types ư.
+pub fn apply_key(syl: &mut Syllable, key: char, method: InputMethod, brackets: bool, w_to_u: bool) {
     let action = classify(method, key, brackets);
     let applied = match action {
         Action::Literal => false,
@@ -147,7 +148,7 @@ pub fn apply_key(syl: &mut Syllable, key: char, method: InputMethod, brackets: b
         }
         Action::Circumflex(which) => apply_mark(syl, key, Mark::Circumflex, which),
         Action::Breve => apply_mark(syl, key, Mark::Breve, Some('a')),
-        Action::Horn { breve_too } => apply_horn(syl, key, breve_too, method),
+        Action::Horn { breve_too } => apply_horn(syl, key, breve_too, method, w_to_u),
         Action::Stroke => apply_stroke(syl, key, method),
         Action::Insert(base, mark) => {
             let upper = matches!(key, '{' | '}');
@@ -225,7 +226,13 @@ fn apply_mark(syl: &mut Syllable, key: char, mark: Mark, which: Option<char>) ->
 }
 
 /// Horn (ơ ư, and ươ for "uo"); in Telex `w` also gives ă and a lone ư.
-fn apply_horn(syl: &mut Syllable, key: char, breve_too: bool, method: InputMethod) -> bool {
+fn apply_horn(
+    syl: &mut Syllable,
+    key: char,
+    breve_too: bool,
+    method: InputMethod,
+    w_to_u: bool,
+) -> bool {
     if syl.locks & lock::HORN != 0 {
         return false;
     }
@@ -279,7 +286,7 @@ fn apply_horn(syl: &mut Syllable, key: char, breve_too: bool, method: InputMetho
         return true;
     }
 
-    if method == InputMethod::Telex && !syl.has_vowel() {
+    if method == InputMethod::Telex && w_to_u && !syl.has_vowel() {
         // A lone `w` types ư.
         let upper = key.is_ascii_uppercase();
         syl.chars.push(VChar {

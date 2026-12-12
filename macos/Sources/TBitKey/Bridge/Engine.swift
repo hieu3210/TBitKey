@@ -85,6 +85,8 @@ final class Engine {
             tbk_set_option(ptr, UInt32(TBK_OPT_SPELL_CHECK), s.spellCheck)
             tbk_set_option(ptr, UInt32(TBK_OPT_TELEX_BRACKETS), s.telexBrackets)
             tbk_set_option(ptr, UInt32(TBK_OPT_MACRO), s.macroEnabled)
+            tbk_set_option(ptr, UInt32(TBK_OPT_EMOJI), s.emojiEnabled)
+            tbk_set_option(ptr, UInt32(TBK_OPT_W_TO_U), s.wToU)
         }
     }
 
@@ -94,6 +96,15 @@ final class Engine {
             for m in macros { tbk_macro_set(ptr, m.key, m.value) }
         }
     }
+
+    func setEmojis(_ emojis: [Macro]) {
+        locked {
+            tbk_emoji_clear(ptr)
+            for m in emojis { tbk_emoji_set(ptr, m.key, m.value) }
+        }
+    }
+
+    static var defaultEmojis: String { String(cString: tbk_emoji_defaults()) }
 
     func reset() { locked { tbk_reset(ptr) } }
 

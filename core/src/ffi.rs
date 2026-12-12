@@ -27,6 +27,8 @@ pub const TBK_OPT_MODERN_TONE: u32 = 1;
 pub const TBK_OPT_SPELL_CHECK: u32 = 2;
 pub const TBK_OPT_TELEX_BRACKETS: u32 = 3;
 pub const TBK_OPT_MACRO: u32 = 4;
+pub const TBK_OPT_EMOJI: u32 = 5;
+pub const TBK_OPT_W_TO_U: u32 = 6;
 
 fn write_result(out: *mut TbkResult, o: Output) {
     let Some(r) = (unsafe { out.as_mut() }) else {
@@ -110,6 +112,8 @@ pub unsafe extern "C" fn tbk_set_option(e: *mut Engine, option: u32, on: bool) {
             TBK_OPT_SPELL_CHECK => e.config.spell_check = on,
             TBK_OPT_TELEX_BRACKETS => e.config.telex_brackets = on,
             TBK_OPT_MACRO => e.config.macro_enabled = on,
+            TBK_OPT_EMOJI => e.config.emoji_enabled = on,
+            TBK_OPT_W_TO_U => e.config.w_to_u = on,
             _ => {}
         }
         e.reset();
@@ -200,6 +204,35 @@ pub unsafe extern "C" fn tbk_macro_load_text(e: *mut Engine, text: *const c_char
         (Some(e), Some(t)) => e.macros.load_text(t) as u32,
         _ => 0,
     }
+}
+
+/// Set (or with an empty emoji, remove) an emoji code.
+///
+/// # Safety
+/// `e` valid or null; strings are NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn tbk_emoji_set(e: *mut Engine, code: *const c_char, emoji: *const c_char) {
+    if let (Some(e), Some(k), Some(v)) = (e.as_mut(), cstr(code), cstr(emoji)) {
+        e.emoji.set(k, v);
+    }
+}
+
+/// # Safety
+/// `e` must be a valid engine or null.
+#[no_mangle]
+pub unsafe extern "C" fn tbk_emoji_clear(e: *mut Engine) {
+    if let Some(e) = e.as_mut() {
+        e.emoji.clear();
+    }
+}
+
+/// The built-in emoji codes as `code<TAB>emoji` lines (static, do not free).
+#[no_mangle]
+pub extern "C" fn tbk_emoji_defaults() -> *const c_char {
+    static DEFAULTS: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
+    DEFAULTS
+        .get_or_init(|| CString::new(crate::emoji::DEFAULTS).unwrap_or_default())
+        .as_ptr()
 }
 
 /// Convert text between charsets. Free the result with `tbk_string_free`.

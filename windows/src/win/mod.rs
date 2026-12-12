@@ -34,6 +34,41 @@ const AUTOCOMPLETE_APPS: [&str; 11] = [
     "zen.exe",
 ];
 
+/// Apps that may cover the whole screen but are used for typing: never
+/// treated as full-screen games (besides the browsers above).
+const FULLSCREEN_TYPING_APPS: [&str; 30] = [
+    "explorer.exe",
+    "winword.exe",
+    "powerpnt.exe",
+    "onenote.exe",
+    "outlook.exe",
+    "olk.exe",
+    "code.exe",
+    "windowsterminal.exe",
+    "notepad.exe",
+    "applicationframehost.exe",
+    "discord.exe",
+    "slack.exe",
+    "ms-teams.exe",
+    "teams.exe",
+    "zalo.exe",
+    "telegram.exe",
+    "notion.exe",
+    "obsidian.exe",
+    "acrobat.exe",
+    "acrord32.exe",
+    "sumatrapdf.exe",
+    "vlc.exe",
+    "potplayermini64.exe",
+    "mpc-hc64.exe",
+    "wmplayer.exe",
+    "mstsc.exe",
+    "msrdc.exe",
+    "vmware.exe",
+    "virtualboxvm.exe",
+    "msedgewebview2.exe",
+];
+
 /// Marks input we inject so the hook lets it through ("TBKY").
 const MARKER: usize = 0x5442_4B59;
 
@@ -47,6 +82,9 @@ pub(crate) struct App {
     /// the keys we would send, so typing passes through untouched.
     blocked: bool,
     hotkey_armed: bool,
+    /// A full-screen app (a game, most likely) is in front.
+    fullscreen: bool,
+    fullscreen_checked: Option<std::time::Instant>,
 }
 
 thread_local! {
@@ -66,6 +104,7 @@ impl App {
     fn new(settings: Settings) -> Self {
         let mut engine = Engine::new(settings.engine_config());
         engine.macros.load_text(&Settings::load_macros());
+        engine.emoji.load_text(&Settings::load_emoji());
         let lang = Lang::resolve(&settings.language, system_is_vietnamese());
         let mut app = App {
             engine,
@@ -75,6 +114,8 @@ impl App {
             current_app: String::new(),
             blocked: false,
             hotkey_armed: false,
+            fullscreen: false,
+            fullscreen_checked: None,
         };
         app.apply();
         app
@@ -89,14 +130,29 @@ impl App {
             .excluded_apps
             .iter()
             .any(|a| a.eq_ignore_ascii_case(&self.current_app));
-        self.engine.set_enabled(self.settings.enabled && !excluded);
+        let game = self.settings.auto_english_fullscreen && self.fullscreen;
+        self.engine
+            .set_enabled(self.settings.enabled && !excluded && !game);
     }
 
-    pub fn reload(&mut self) {
-        self.settings = Settings::load();
-        self.engine.macros.clear();
-        self.engine.macros.load_text(&Settings::load_macros());
-        self.apply();
+    /// Re-check (at most twice a second) whether a full-screen game is in front.
+    fn check_fullscreen(&mut self, force: bool) {
+        if !self.settings.auto_english_fullscreen {
+            return;
+        }
+        let due = force
+            || self
+                .fullscreen_checked
+                .is_none_or(|t| t.elapsed() > std::time::Duration::from_millis(500));
+        if !due {
+            return;
+        }
+        self.fullscreen_checked = Some(std::time::Instant::now());
+        let fs = foreground_is_fullscreen_game(&self.current_app);
+        if fs != self.fullscreen {
+            self.fullscreen = fs;
+            self.apply();
+        }
     }
 
     pub fn changed(&mut self) {
@@ -118,6 +174,8 @@ impl App {
     fn app_activated(&mut self, exe: String) {
         self.engine.reset();
         self.current_app = exe;
+        self.fullscreen = false;
+        self.check_fullscreen(true);
         if self.settings.remember_per_app {
             if let Some(&on) = self.settings.app_states.get(&self.current_app) {
                 if on != self.settings.enabled {
@@ -221,7 +279,8 @@ enum Verdict {
 fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
     let vk = kb.vkCode as u16;
     let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
-    let hotkey = app.settings.hotkey.as_str();
+    let hotkey = app.settings.hotkey.clone();
+    let hotkey = hotkey.as_str();
     if app.blocked {
         // Keys we send would be dropped by Windows; leave typing alone.
         return Verdict::Pass;
@@ -261,6 +320,8 @@ fn on_key(app: &mut App, msg: u32, kb: &KBDLLHOOKSTRUCT) -> Verdict {
         return Verdict::Pass;
     }
     app.hotkey_armed = false;
+    // Games switch to full screen after they start, so this is checked while typing.
+    app.check_fullscreen(false);
 
     let ctrl = key_down(VK_CONTROL);
     let alt = key_down(VK_MENU);
@@ -338,6 +399,54 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         });
     }
     CallNextHookEx(null_mut(), code, wparam, lparam)
+}
+
+/// Is the foreground window a full-screen game? Exclusive Direct3D full
+/// screen, or a borderless, non-maximized window covering its whole monitor
+/// (maximized windows with an auto-hidden taskbar do not count).
+fn foreground_is_fullscreen_game(exe: &str) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
+    if exe.is_empty()
+        || exe == "tbitkey.exe"
+        || AUTOCOMPLETE_APPS.contains(&exe)
+        || FULLSCREEN_TYPING_APPS.contains(&exe)
+    {
+        return false;
+    }
+    unsafe {
+        let mut state = 0;
+        if SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN {
+            return true;
+        }
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() || IsZoomed(hwnd) != 0 {
+            return false;
+        }
+        let mut class = [0u16; 32];
+        let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
+        let class = String::from_utf16_lossy(&class[..n.max(0) as usize]);
+        if matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd") {
+            return false;
+        }
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        if style & WS_CAPTION == WS_CAPTION {
+            return false;
+        }
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(hwnd, &mut r);
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut mi) == 0 {
+            return false;
+        }
+        let m = mi.rcMonitor;
+        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+    }
 }
 
 /// Executable name (e.g. "code.exe") of the window's process.
@@ -478,8 +587,8 @@ pub fn run() {
             DispatchMessageW(&msg);
             // The settings window runs its own (nested) event loop, started
             // here rather than inside a window procedure.
-            if settings::take_open_request() {
-                settings::open();
+            if let Some(mode) = settings::take_open_request() {
+                settings::open(mode);
             }
         }
 

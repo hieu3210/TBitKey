@@ -51,7 +51,9 @@ enum {
     TBK_OPT_MODERN_TONE = 1,    /* hoà/thuỷ instead of hòa/thủy */
     TBK_OPT_SPELL_CHECK = 2,    /* keep non-Vietnamese (English) words as typed */
     TBK_OPT_TELEX_BRACKETS = 3, /* Telex [ -> ơ, ] -> ư */
-    TBK_OPT_MACRO = 4           /* text expansion (gõ tắt) */
+    TBK_OPT_MACRO = 4,          /* text expansion (gõ tắt) */
+    TBK_OPT_EMOJI = 5,          /* emoji codes: ":)" + Space -> 🙂 */
+    TBK_OPT_W_TO_U = 6          /* Telex: lone w -> ư (off: W stays W) */
 };
 
 TbkEngine *tbk_engine_new(void);
@@ -70,6 +72,11 @@ void tbk_process_backspace(TbkEngine *e, TbkResult *out);
 void tbk_macro_set(TbkEngine *e, const char *key, const char *value);
 void tbk_macro_clear(TbkEngine *e);
 uint32_t tbk_macro_load_text(TbkEngine *e, const char *text);
+
+void tbk_emoji_set(TbkEngine *e, const char *code, const char *emoji);
+void tbk_emoji_clear(TbkEngine *e);
+/* Built-in emoji codes, "code<TAB>emoji" lines; static, do not free. */
+const char *tbk_emoji_defaults(void);
 
 /* Returned strings must be freed with tbk_string_free. */
 char *tbk_convert(const char *text, uint32_t from, uint32_t to);

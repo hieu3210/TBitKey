@@ -35,6 +35,9 @@ final class Settings: ObservableObject {
         var telexBrackets = false
         var browserFix = true
         var macroEnabled = true
+        var emojiEnabled = false
+        var wToU = true
+        var autoEnglishFullscreen = true
         var language = "system"
         var hotkey: Hotkey = .ctrlShift
         var launchAtLogin = false
@@ -59,6 +62,9 @@ final class Settings: ObservableObject {
             telexBrackets = v(.telexBrackets, d.telexBrackets)
             browserFix = v(.browserFix, d.browserFix)
             macroEnabled = v(.macroEnabled, d.macroEnabled)
+            emojiEnabled = v(.emojiEnabled, d.emojiEnabled)
+            wToU = v(.wToU, d.wToU)
+            autoEnglishFullscreen = v(.autoEnglishFullscreen, d.autoEnglishFullscreen)
             language = v(.language, d.language)
             hotkey = v(.hotkey, d.hotkey)
             launchAtLogin = v(.launchAtLogin, d.launchAtLogin)
@@ -77,12 +83,18 @@ final class Settings: ObservableObject {
     @Published var telexBrackets = false { didSet { changed() } }
     @Published var browserFix = true { didSet { changed() } }
     @Published var macroEnabled = true { didSet { changed() } }
+    @Published var emojiEnabled = false { didSet { changed() } }
+    @Published var wToU = true { didSet { changed() } }
+    /// Windows-only setting, kept so a shared config.json round-trips.
+    var autoEnglishFullscreen = true
     @Published var language = "system" { didSet { changed() } }
     @Published var hotkey: Hotkey = .ctrlShift { didSet { changed() } }
     @Published var rememberPerApp = true { didSet { changed() } }
     @Published var checkUpdates = true { didSet { changed() } }
     @Published var excludedApps: [String] = [] { didSet { changed() } }
     @Published var macros: [Macro] = [] { didSet { if !loading { saveMacros(); onChange?() } } }
+    /// Emoji codes (code → emoji); saved to emoji.txt only once edited.
+    @Published var emojis: [Macro] = [] { didSet { if !loading { saveEmojis(); onChange?() } } }
     @Published var launchAtLogin = false {
         didSet {
             guard !loading else { return }
@@ -108,6 +120,7 @@ final class Settings: ObservableObject {
     }()
     private var configURL: URL { Self.directory.appendingPathComponent("config.json") }
     private var macrosURL: URL { Self.directory.appendingPathComponent("macros.txt") }
+    private var emojiURL: URL { Self.directory.appendingPathComponent("emoji.txt") }
 
     init() { load() }
 
@@ -123,6 +136,9 @@ final class Settings: ObservableObject {
         telexBrackets = s.telexBrackets
         browserFix = s.browserFix
         macroEnabled = s.macroEnabled
+        emojiEnabled = s.emojiEnabled
+        wToU = s.wToU
+        autoEnglishFullscreen = s.autoEnglishFullscreen
         language = s.language
         hotkey = s.hotkey
         launchAtLogin = s.launchAtLogin
@@ -131,6 +147,7 @@ final class Settings: ObservableObject {
         excludedApps = s.excludedApps
         appStates = s.appStates
         macros = Self.parseMacros((try? String(contentsOf: macrosURL, encoding: .utf8)) ?? Self.defaultMacros)
+        emojis = Self.parseEmojis((try? String(contentsOf: emojiURL, encoding: .utf8)) ?? Engine.defaultEmojis)
     }
 
     func save() {
@@ -143,6 +160,9 @@ final class Settings: ObservableObject {
         s.telexBrackets = telexBrackets
         s.browserFix = browserFix
         s.macroEnabled = macroEnabled
+        s.emojiEnabled = emojiEnabled
+        s.wToU = wToU
+        s.autoEnglishFullscreen = autoEnglishFullscreen
         s.language = language
         s.hotkey = hotkey
         s.launchAtLogin = launchAtLogin
@@ -183,5 +203,30 @@ final class Settings: ObservableObject {
 
     private func saveMacros() {
         try? Self.macrosText(macros).write(to: macrosURL, atomically: true, encoding: .utf8)
+    }
+
+    // MARK: Emoji (code<TAB>emoji lines; codes may contain ":")
+
+    static func parseEmojis(_ text: String) -> [Macro] {
+        text.split(whereSeparator: \.isNewline).compactMap { line in
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard !line.hasPrefix("#"), parts.count >= 2 else { return nil }
+            let k = parts[0].trimmingCharacters(in: .whitespaces)
+            let v = parts[1].trimmingCharacters(in: .whitespaces)
+            return k.isEmpty || v.isEmpty || k.contains(" ") ? nil : Macro(key: k, value: v)
+        }
+    }
+
+    private func saveEmojis() {
+        try? Self.macrosText(emojis).write(to: emojiURL, atomically: true, encoding: .utf8)
+    }
+
+    /// Back to the built-in list (and future updates of it).
+    func resetEmojis() {
+        loading = true
+        emojis = Self.parseEmojis(Engine.defaultEmojis)
+        loading = false
+        try? FileManager.default.removeItem(at: emojiURL)
+        onChange?()
     }
 }

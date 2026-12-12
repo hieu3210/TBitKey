@@ -51,5 +51,23 @@ struct TBitKeyApp: App {
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+
+        Window("TBitKey", id: "about") {
+            AboutWindowView()
+                .environmentObject(app)
+                .environmentObject(app.settings)
+                .environmentObject(l10n)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+
+        Window("TBitKey", id: "update") {
+            UpdateWindowView()
+                .environmentObject(app)
+                .environmentObject(app.settings)
+                .environmentObject(l10n)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }

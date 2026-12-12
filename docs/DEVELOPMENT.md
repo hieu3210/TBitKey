@@ -72,7 +72,7 @@ It writes the app icons (`AppIcon.icns`, `TBitKey.ico`), the menu bar and tray i
 2. Push to `master` and wait for CI to pass (it also builds both MSIs).
 3. Tag and push: `git tag -a v1.0.0 -m "TBitKey 1.0.0" && git push origin v1.0.0`.
 
-[release.yml](../.github/workflows/release.yml) builds the universal `.dmg`, the x64/ARM64 `.msi` and portable `.zip` files, writes `SHA256SUMS.txt` and publishes the release. A version with a suffix (`-rc.1`) is published as a pre-release. Release builds get the update-check URL of this repository.
+[release.yml](../.github/workflows/release.yml) builds the universal `.dmg`, the x64/ARM64 `.msi` and portable `.zip` files, writes `SHA256SUMS.txt` and publishes the release. Release candidates (`-rc.N`) and final versions are published as the latest release; `-alpha`, `-beta` and `-dev` versions as pre-releases. In-app updates offer pre-releases only to users who run one. Release builds get the update-check URL of this repository.
 
 Signing runs only when these repository secrets exist:
 

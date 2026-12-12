@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// The menu bar menu. Same order as the Windows tray menu:
+/// typing switch · input method · charset · options · clipboard · settings ·
+/// about · updates · quit.
 struct MenuView: View {
     @EnvironmentObject var app: AppController
     @EnvironmentObject var settings: Settings
@@ -8,7 +11,7 @@ struct MenuView: View {
 
     var body: some View {
         if !app.hasPermission {
-            Button("⚠︎ " + l10n.t("permission.title")) { openSettings() }
+            Button("⚠︎ " + l10n.t("permission.title")) { open("settings") }
             Divider()
         } else if app.tapFailed {
             Button("⚠︎ " + l10n.t("warning.tap_failed")) { app.openAccessibilitySettings() }
@@ -18,33 +21,9 @@ struct MenuView: View {
             Text("⚠︎ " + l10n.t("warning.secure_input"))
             Divider()
         }
-        switch app.updater.status {
-        case let .available(version, _):
-            Button("⬆︎ " + l10n.t("menu.update", version)) { app.updater.install() }
-            Divider()
-        case let .downloading(version, progress):
-            Text("⬆︎ " + l10n.t("update.downloading", version) + " \(Int(progress * 100))%")
-            Divider()
-        case .installing:
-            Text("⬆︎ " + l10n.t("update.installing"))
-            Divider()
-        case let .installFailed(url):
-            Button("⚠︎ " + l10n.t("menu.update_failed")) { NSWorkspace.shared.open(url) }
-            Divider()
-        default:
-            EmptyView()
+        Toggle(isOn: Binding(get: { settings.enabled }, set: { _ in app.toggle() })) {
+            Text(l10n.t("menu.vietnamese") + "   " + settings.hotkey.symbol)
         }
-        Button {
-            app.toggle()
-        } label: {
-            Text((settings.enabled ? "✓ " : "    ") + l10n.t("menu.vietnamese"))
-        }
-        Button {
-            app.toggle()
-        } label: {
-            Text((settings.enabled ? "    " : "✓ ") + l10n.t("menu.english"))
-        }
-        Text(l10n.t("menu.switch_hint", settings.hotkey.symbol))
         Divider()
         Picker(l10n.t("menu.input_method"), selection: $settings.inputMethod) {
             ForEach(InputMethod.allCases) { Text(l10n.t($0.titleKey)).tag($0) }
@@ -52,16 +31,47 @@ struct MenuView: View {
         Picker(l10n.t("menu.charset"), selection: $settings.charset) {
             ForEach(Charset.allCases) { Text(l10n.t($0.titleKey)).tag($0) }
         }
-        Button(l10n.t("menu.convert_clipboard")) { app.convertClipboard() }
+        Menu(l10n.t("menu.options")) {
+            Toggle(l10n.t("typing.modern_tone"), isOn: $settings.modernTone)
+            Toggle(l10n.t("typing.spell_check"), isOn: $settings.spellCheck)
+            if settings.inputMethod == .telex {
+                Toggle(l10n.t("typing.w_to_u"), isOn: $settings.wToU)
+                Toggle(l10n.t("typing.brackets"), isOn: $settings.telexBrackets)
+            }
+            Toggle(l10n.t("typing.browser_fix"), isOn: $settings.browserFix)
+            Divider()
+            Toggle(l10n.t("macros.enable"), isOn: $settings.macroEnabled)
+            Toggle(l10n.t("emoji.enable"), isOn: $settings.emojiEnabled)
+            Divider()
+            Toggle(l10n.t("apps.remember"), isOn: $settings.rememberPerApp)
+            Toggle(l10n.t("general.launch_at_login"), isOn: $settings.launchAtLogin)
+        }
         Divider()
-        Button(l10n.t("menu.settings")) { openSettings() }
+        Button(l10n.t("menu.convert_clipboard")) { app.convertClipboard() }
+        Button(l10n.t("menu.settings")) { open("settings") }
             .keyboardShortcut(",")
+        Divider()
+        Button(l10n.t("menu.about")) { open("about") }
+        Button(updateTitle) { open("update") }
+        Divider()
         Button(l10n.t("menu.quit")) { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 
-    private func openSettings() {
-        openWindow(id: "settings")
+    /// "Check for Updates…", or the available version / progress.
+    private var updateTitle: String {
+        switch app.updater.status {
+        case let .available(version, _): return "⬆︎ " + l10n.t("menu.update", version) + "…"
+        case let .downloading(version, progress):
+            return l10n.t("update.downloading", version) + " \(Int(progress * 100))%"
+        case .installing: return l10n.t("update.installing")
+        case .installFailed: return l10n.t("menu.update_failed")
+        default: return l10n.t("menu.check_update")
+        }
+    }
+
+    private func open(_ id: String) {
+        openWindow(id: id)
         NSApp.activate(ignoringOtherApps: true)
     }
 }
