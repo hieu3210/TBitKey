@@ -11,8 +11,11 @@
 
 <p align="center">
   <a href="https://github.com/hieu3210/TBitKey/releases/latest"><b>⬇ Tải bản mới nhất / Download</b></a> ·
-  <a href="#tiếng-việt">Tiếng Việt</a> · <a href="#english">English</a>
+  <a href="#tiếng-việt">Tiếng Việt</a> · <a href="#english">English</a> ·
+  <a href="https://tbit.vn/tbitkey/">🌐 Trang chủ / Website</a>
 </p>
+
+<p align="center"><sub>Một sản phẩm của <a href="https://tbit.vn">TBit – Công nghệ số Tây Bắc</a> · <a href="https://tbit.vn/dich-vu/">Sản phẩm khác</a></sub></p>
 
 <p align="center"><img src="docs/images/settings-typing-vi.png" width="620" alt="Cửa sổ Cài đặt TBitKey"></p>
 
