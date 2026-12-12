@@ -27,7 +27,7 @@ TBitKey là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Gọn nhẹ, 
 - **Đủ kiểu gõ:** Telex, Telex giản lược, VNI, VIQR.
 - **Gõ dấu tự do:** gõ dấu ở đâu trong từ cũng được (`vieetj`, `vieejt`, `viejet` → *việt*). Gõ lặp để bỏ dấu (`ss` → *s*, `aaa` → *aa*); `z` (Telex) hoặc `0` (VNI) để xóa dấu.
 - **Đặt dấu kiểu cũ hoặc kiểu mới:** *hòa, thủy* hoặc *hoà, thuỷ*.
-- **Tự nhận biết tiếng Anh:** gõ `window`, `class`, `user`, `test`… vẫn ra đúng chữ tiếng Anh, không cần tắt bộ gõ.
+- **Tự nhận biết tiếng Anh:** gõ `window`, `class`, `user`, `test`, `Download`, `photo`, `data`, `coffee`… vẫn ra đúng chữ tiếng Anh, không cần tắt bộ gõ.
 - **Gõ ổn định trong mọi ứng dụng:** gõ nhanh không mất chữ; không lỗi khi ô nhập tự gợi ý (thanh địa chỉ Chrome/Safari/Edge/Cốc Cốc, Spotlight, Raycast, Excel); chạy tốt trong Terminal và trình soạn thảo mã.
 - **Bảng mã:** Unicode dựng sẵn, Unicode tổ hợp, TCVN3 (ABC), VNI Windows, VIQR, VISCII, Windows CP1258. Có công cụ chuyển mã văn bản và chuyển mã clipboard.
 - **Gõ tắt:** `vn` → *Việt Nam*, `hcm` → *Thành phố Hồ Chí Minh*; viết hoa theo cách gõ (`VN` → *VIỆT NAM*). Nhập/xuất danh sách gõ tắt ra tệp văn bản.
@@ -108,7 +108,7 @@ Ví dụ: `Tieengs Vieetj` → *Tiếng Việt*, `dduowngf` → *đường*, `Vi
 
 TBitKey is a free, open-source Vietnamese keyboard for macOS and Windows. It lives in the menu bar or system tray; its chip icon shows **V** for Vietnamese and **E** for English.
 
-**Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `user`, `test`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; optional emoji shortcodes (`:)` → 🙂, `:fire:` → 🔥, editable list); automatic English mode for full-screen games on Windows and an option to keep a lone `w` as `w`; per-app Vietnamese/English memory; Vietnamese and English interface; one-click in-app updates from GitHub (SHA-256 verified); no data collection.
+**Features:** Telex, Simple Telex, VNI and VIQR; tones typed anywhere in a word; traditional or new tone placement; English words left as typed (`window`, `class`, `Download`, `photo`, `data`); reliable fast typing, including fields with inline suggestions (browser address bars, Spotlight, Raycast, Excel) and terminals; Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a text and clipboard converter; text expansion; optional emoji shortcodes (`:)` → 🙂, `:fire:` → 🔥, editable list); automatic English mode for full-screen games on Windows and an option to keep a lone `w` as `w`; per-app Vietnamese/English memory; Vietnamese and English interface; one-click in-app updates from GitHub (SHA-256 verified); no data collection.
 
 **Install:** download from [Releases](https://github.com/hieu3210/TBitKey/releases).
 - **macOS 13+:** TBitKey is not yet signed with an Apple Developer ID or notarized, so macOS says *"Apple could not verify TBitKey is free of malware"*, as it does for every non-notarized app downloaded in a browser. This is not a malware detection: TBitKey is open source, every release is built by GitHub Actions from the public code and ships with `SHA256SUMS.txt`.

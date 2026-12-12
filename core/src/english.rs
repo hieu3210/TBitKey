@@ -4,21 +4,22 @@
 //!
 //! Only words whose keys are an unusual way to type a Vietnamese word are
 //! listed: the tone key sits mid-word (te**s**t), a letter is doubled
-//! (cla**ss**), or the word starts with w. Sequences that Vietnamese typists
+//! (cla**ss**, **d**i**d**), or the word starts with w. Sequences that Vietnamese typists
 //! really use ("as" → á, "cars" → cá, "thus" → thú) are left out on purpose.
 
 /// Sorted, lowercase.
 const WORDS: &[&str] = &[
     "access", "across", "address", "array", "arrays", "assess", "assist", "best", "bias", "bliss",
     "boost", "boss", "brass", "buffer", "burst", "cast", "chess", "chest", "class", "coast",
-    "coffee", "confess", "cost", "costs", "cross", "discuss", "door", "dress", "dust", "effort",
-    "express", "fist", "gas", "germ", "ghost", "glass", "grass", "guess", "harm", "host", "hosts",
-    "impress", "issue", "issues", "kiss", "last", "less", "list", "lists", "loser", "loss", "lost",
-    "mass", "mess", "miss", "mist", "more", "moss", "most", "must", "nest", "norm", "offer",
-    "office", "pass", "passport", "past", "perm", "poor", "poser", "possess", "post", "posts",
-    "press", "process", "progress", "quest", "queue", "queues", "rest", "roast", "staff", "stress",
-    "stuff", "success", "suffix", "term", "terms", "test", "tests", "toast", "toss", "traffic",
-    "trust", "unless", "vast", "virus", "wars", "was", "wax", "west", "worm", "worst",
+    "coffee", "confess", "cost", "costs", "cross", "dad", "did", "discuss", "door", "dress",
+    "dust", "effort", "express", "fist", "gas", "germ", "ghost", "glass", "grass", "guess", "harm",
+    "host", "hosts", "impress", "issue", "issues", "kiss", "last", "less", "list", "lists",
+    "loser", "loss", "lost", "mass", "mess", "miss", "mist", "more", "moss", "most", "must",
+    "nest", "norm", "offer", "office", "pass", "passport", "past", "perm", "poor", "poser",
+    "possess", "post", "posts", "press", "process", "progress", "quest", "queue", "queues", "rest",
+    "roast", "staff", "stress", "stuff", "success", "suffix", "term", "terms", "test", "tests",
+    "toast", "toss", "traffic", "trust", "unless", "vast", "virus", "wars", "was", "wax", "west",
+    "worm", "worst",
 ];
 
 /// Is `raw` (the keys of a word, any case) one of the listed English words?

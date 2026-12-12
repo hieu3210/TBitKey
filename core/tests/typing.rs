@@ -294,3 +294,51 @@ fn w_to_u_option() {
         assert_eq!(type_text(keys, &c), want, "keys {keys:?}");
     }
 }
+
+#[test]
+fn english_words_with_late_mark_keys() {
+    // A later a/e/o/d must not reach back into an English word.
+    check(
+        InputMethod::Telex,
+        &[
+            ("Download ", "Download "),
+            ("Downloads ", "Downloads "),
+            ("photo ", "photo "),
+            ("data ", "data "),
+            ("papa ", "papa "),
+            ("coco ", "coco "),
+            ("daddy ", "daddy "),
+            ("Diddy ", "Diddy "),
+            ("coffee ", "coffee "),
+            ("did ", "did "),
+            ("dad ", "dad "),
+        ],
+    );
+}
+
+#[test]
+fn telex_late_marks_still_work() {
+    check(
+        InputMethod::Telex,
+        &[
+            ("tranaf ", "trần "),
+            ("tiengse ", "tiếng "),
+            ("canas ", "cấn "),
+            ("khongo ", "không "),
+            ("dongd ", "đong "),
+            ("duongwd ", "đương "),
+            ("buss ", "bus "),
+            ("ddi ", "đi "),
+        ],
+    );
+}
+
+#[test]
+fn late_marks_skip_non_finals_without_spell_check() {
+    let c = Config {
+        spell_check: false,
+        ..Config::default()
+    };
+    assert_eq!(type_text("Download", &c), "Dơnload");
+    assert_eq!(type_text("tranaf", &c), "trần");
+}

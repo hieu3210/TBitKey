@@ -146,10 +146,29 @@ pub fn apply_key(syl: &mut Syllable, key: char, method: InputMethod, brackets: b
                 false
             }
         }
-        Action::Circumflex(which) => apply_mark(syl, key, Mark::Circumflex, which),
+        // Telex doubles a letter for its mark (aa, ee, oo, dd), and may do so
+        // after the final consonant ("tranaf" → trần). After letters that are
+        // no Vietnamese final ("Downl…"), the word has moved on: the key is a
+        // plain letter, also with English detection off.
+        Action::Circumflex(_) | Action::Stroke
+            if method.is_telex() && syl.has_final() && !syl.final_is_valid() =>
+        {
+            false
+        }
+        Action::Circumflex(which) => {
+            let late = method.is_telex() && syl.has_final();
+            let done = apply_mark(syl, key, Mark::Circumflex, which);
+            syl.late_mark |= done && late;
+            done
+        }
         Action::Breve => apply_mark(syl, key, Mark::Breve, Some('a')),
         Action::Horn { breve_too } => apply_horn(syl, key, breve_too, method, w_to_u),
-        Action::Stroke => apply_stroke(syl, key, method),
+        Action::Stroke => {
+            let late = method.is_telex() && syl.has_final();
+            let done = apply_stroke(syl, key, method);
+            syl.late_mark |= done && late;
+            done
+        }
         Action::Insert(base, mark) => {
             let upper = matches!(key, '{' | '}');
             syl.chars.push(VChar {

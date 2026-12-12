@@ -284,9 +284,24 @@ impl Engine {
         );
         let not_vietnamese =
             self.raw.len() <= MAX_WORD && self.syl.locks == 0 && !self.syl.is_complete();
+        // A doubled key undid a mark and more letters followed ("daddy": dd →
+        // đ, ddd → dd, then "dy"; "coffee"): the keys were meant as typed.
+        // An undo on the last key ("buss" → "bus") is kept.
+        let undo_then_more = telex
+            && self.raw.len() <= MAX_WORD
+            && self.syl.locks != 0
+            && !self.syl.is_complete()
+            && self.locks_before_last_key() != 0;
+        // A mark doubled in after a stop final but no sắc/nặng: "photo" →
+        // phôt, "data" → dât are English ("tranaf" → trần stays).
+        let late_mark_not_vietnamese =
+            telex && self.syl.late_mark && !self.syl.stop_final_has_tone();
         if self.config.spell_check
             && self.logical != raw
-            && (not_vietnamese || (telex && crate::english::is_english(&raw)))
+            && (not_vietnamese
+                || undo_then_more
+                || late_mark_not_vietnamese
+                || (telex && crate::english::is_english(&raw)))
         {
             let mut text = encode(&raw, self.config.charset);
             text.push(key);
@@ -296,6 +311,22 @@ impl Engine {
             };
         }
         Output::PassThrough
+    }
+
+    /// Undo locks of the word without its last key.
+    fn locks_before_last_key(&self) -> u8 {
+        let cfg = &self.config;
+        let mut syl = Syllable::default();
+        for &k in &self.raw[..self.raw.len().saturating_sub(1)] {
+            apply_key(
+                &mut syl,
+                k,
+                cfg.input_method,
+                cfg.telex_brackets,
+                cfg.w_to_u,
+            );
+        }
+        syl.locks
     }
 
     /// Renders the raw keys of the current word.

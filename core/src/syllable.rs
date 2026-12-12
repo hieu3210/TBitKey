@@ -46,6 +46,9 @@ pub struct Syllable {
     pub chars: Vec<VChar>,
     pub tone: Tone,
     pub locks: u8,
+    /// A doubled-letter mark (Telex aa, ee, oo, dd) was typed after the final
+    /// consonant ("tranaf" → trần, but also "photo" → phôt).
+    pub late_mark: bool,
 }
 
 /// Valid complete initial consonants.
@@ -144,6 +147,34 @@ impl Syllable {
         self.chars.clear();
         self.tone = Tone::None;
         self.locks = 0;
+        self.late_mark = false;
+    }
+
+    /// Has a consonant been typed after the vowels (a final: n, ng, t …)?
+    pub fn has_final(&self) -> bool {
+        let s = self.split();
+        s.nuc_end > s.init_end && s.nuc_end < self.chars.len()
+    }
+
+    /// Are the letters after the vowels one of the Vietnamese finals
+    /// (c, ch, m, n, ng, nh, p, t)? "Downl" has "nl": not one syllable.
+    pub fn final_is_valid(&self) -> bool {
+        let s = self.split();
+        let fin: String = self.chars[s.nuc_end..].iter().map(|v| v.base).collect();
+        matches!(
+            fin.as_str(),
+            "" | "c" | "ch" | "m" | "n" | "ng" | "nh" | "p" | "t"
+        )
+    }
+
+    /// Stop finals (c, ch, p, t) need sắc or nặng; without one the word is
+    /// not Vietnamese ("phôt" from "photo").
+    pub fn stop_final_has_tone(&self) -> bool {
+        let s = self.split();
+        let stop = self.chars[s.nuc_end..]
+            .first()
+            .is_some_and(|f| matches!(f.base, 'c' | 'p' | 't'));
+        !stop || matches!(self.tone, Tone::Acute | Tone::Dot)
     }
 
     pub fn has_vowel(&self) -> bool {
@@ -318,6 +349,7 @@ mod tests {
             chars: s.chars().map(VChar::plain).collect(),
             tone: Tone::None,
             locks: 0,
+            late_mark: false,
         }
     }
 
