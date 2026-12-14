@@ -88,7 +88,7 @@ fn lower_bound(list: &str, key: &[u8]) -> usize {
             .iter()
             .position(|&b| b == b'\n')
             .map_or(bytes.len(), |i| start + i);
-        if &bytes[start..end] < key {
+        if trim_cr(&bytes[start..end]) < key {
             lo = end + 1;
         } else {
             hi = start;
@@ -103,7 +103,12 @@ fn line_at(list: &str, at: usize) -> &[u8] {
         .iter()
         .position(|&b| b == b'\n')
         .unwrap_or(bytes.len());
-    &bytes[..end]
+    trim_cr(&bytes[..end])
+}
+
+/// A line without the `\r` of a CRLF checkout.
+fn trim_cr(line: &[u8]) -> &[u8] {
+    line.strip_suffix(b"\r").unwrap_or(line)
 }
 
 #[cfg(test)]
@@ -115,6 +120,10 @@ mod tests {
         for list in [ENGLISH, NAMES, ACRONYMS, VIETNAMESE] {
             let lines: Vec<&str> = list.lines().collect();
             assert!(lines.windows(2).all(|w| w[0].as_bytes() < w[1].as_bytes()));
+            assert!(
+                !list.contains('\r'),
+                "word lists must be LF (.gitattributes)"
+            );
         }
     }
 
@@ -133,6 +142,15 @@ mod tests {
         assert!(is_english_prefix("coffe"));
         assert!(is_english_prefix("downl"));
         assert!(!is_english_prefix("dowwn"));
+    }
+
+    #[test]
+    fn crlf_lists_still_work() {
+        let list = "apple\r\nbanana\r\ncherry\r\n";
+        assert!(contains(list, "banana"));
+        assert!(contains(list, "Cherry"));
+        assert!(!contains(list, "banan"));
+        assert!(!contains(list, "date"));
     }
 
     #[test]

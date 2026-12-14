@@ -1,0 +1,2 @@
+# Word lists are searched byte by byte: keep them LF on every platform.
+core/data/*.txt -text
