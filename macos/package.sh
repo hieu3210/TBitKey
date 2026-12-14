@@ -37,12 +37,25 @@ ln -s /Applications "$STAGE/Applications"
 cp Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns"
 rm -f "$DMG"
 RW="$STAGE.rw.dmg"
-hdiutil create -quiet -volname "TBitKey $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW"
+# hdiutil fails now and then with "Resource busy" (exit 16) while the system
+# still looks at a new disk, mostly on CI runners: try again a few times.
+retry() {
+    for n in 1 2 3 4 5; do
+        "$@" && return 0
+        echo "    $1 failed (try $n), retrying…" >&2
+        sleep $((n * 2))
+    done
+    "$@"
+}
+detach() {
+    retry hdiutil detach -quiet "$1" || hdiutil detach -quiet -force "$1"
+}
+retry hdiutil create -quiet -volname "TBitKey $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW"
 MNT=$(mktemp -d)
-hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$MNT" "$RW"
+retry hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$MNT" "$RW"
 SetFile -a C "$MNT" 2>/dev/null || xcrun SetFile -a C "$MNT"
-hdiutil detach -quiet "$MNT"
-hdiutil convert -quiet "$RW" -format ULFO -o "$DMG"
+detach "$MNT"
+retry hdiutil convert -quiet "$RW" -format ULFO -ov -o "$DMG"
 rm -f "$RW"
 
 if [ -n "${DEVELOPER_ID:-}" ]; then
