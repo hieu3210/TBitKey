@@ -180,6 +180,8 @@ mod tests {
         assert!(is_newer("1.0.0-rc.10", "1.0.0-rc.9"));
         assert!(!is_newer("1.0.0-rc.1", "1.0.0-rc.1"));
         assert!(is_newer("1.0.0-rc.1", "0.1.2"));
+        assert!(is_newer("1.0.0", "1.0.0-rc.9"));
+        assert!(!is_newer("1.0.0-rc.9", "1.0.0"));
     }
 
     #[test]

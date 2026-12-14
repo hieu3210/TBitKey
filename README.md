@@ -28,7 +28,7 @@ TBitKey là bộ gõ tiếng Việt **miễn phí, mã nguồn mở**, chạy tr
 ### Tính năng
 
 - **Telex, Telex giản lược, VNI, VIQR**; gõ dấu ở đâu trong từ cũng được (`vieetj`, `viejet` → *việt*); đặt dấu kiểu cũ (*hòa*) hoặc mới (*hoà*).
-- **Tự nhận biết tiếng Anh:** `window`, `class`, `Download`, `photo`, `coffee`… giữ nguyên, không cần tắt bộ gõ.
+- **Tự nhận biết tiếng Anh:** dùng từ điển ~40.000 từ tiếng Anh và ~6.600 âm tiết tiếng Việt: `window`, `Download`, `there`, `horse`, `coffee`, `NASA`… giữ nguyên, cả câu `This is a test` cũng đúng, trong khi `có`, `sẽ`, `thí sinh` vẫn là tiếng Việt. Lỡ gõ thêm phím để bỏ dấu (`dowwnload`, `Tassk`) cũng ra đúng `download`, `Task`.
 - **Gõ ổn định ở mọi nơi:** trình duyệt, Spotlight, Raycast, Excel, Terminal, trình soạn thảo code; gõ nhanh không mất chữ.
 - **Gõ tắt** (`vn` → *Việt Nam*) và **emoji** (`:)` → 🙂, `<3` → ❤️, `:haha:` → 😆), tự thêm, sửa, xóa được.
 - **Bảng mã:** Unicode, TCVN3 (ABC), VNI Windows, VIQR, VISCII, CP1258; chuyển mã văn bản và clipboard.
@@ -117,7 +117,7 @@ Thêm ứng dụng vào danh sách *luôn gõ tiếng Anh*, gõ lặp phím dấ
 
 TBitKey is a **free, open-source** Vietnamese keyboard that lives in the macOS menu bar or Windows tray. Its icon shows **V** for Vietnamese and **E** for English.
 
-**Features:** Telex, Simple Telex, VNI and VIQR with tones typed anywhere in a word; English words left as typed (`window`, `Download`, `photo`); reliable typing in browsers, Spotlight, Raycast, Excel and terminals; text expansion and emoji shortcodes (`:)` → 🙂); Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a clipboard converter; per-app Vietnamese/English memory; English mode for full-screen games on Windows; automatic, SHA-256-verified updates; no data collection.
+**Features:** Telex, Simple Telex, VNI and VIQR with tones typed anywhere in a word; English words left as typed, using a 40,000-word English dictionary and the 6,600 Vietnamese syllables in use (`window`, `Download`, `there`, whole sentences like `This is a test`), while Vietnamese stays Vietnamese; reliable typing in browsers, Spotlight, Raycast, Excel and terminals; text expansion and emoji shortcodes (`:)` → 🙂); Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a clipboard converter; per-app Vietnamese/English memory; English mode for full-screen games on Windows; automatic, SHA-256-verified updates; no data collection.
 
 **Install**
 - **macOS 13+:** run in Terminal, then enable TBitKey under *System Settings → Privacy & Security → Accessibility*:
@@ -138,3 +138,5 @@ TBitKey is a **free, open-source** Vietnamese keyboard that lives in the macOS m
 GNU General Public License v3.0 or later. See [LICENSE](LICENSE). Build from source: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 TBitKey learns from the Vietnamese input method community: UniKey, OpenKey, GoTiengViet, EVKey, XKey, PHTV, Gõ Nhanh, VnKey, GoxKey, GMKeyboard and bamboo.
+
+Word lists: English from [SCOWL](http://wordlist.aspell.net/) (© Kevin Atkinson and contributors, see [core/data/LICENSE-SCOWL.txt](core/data/LICENSE-SCOWL.txt)); Vietnamese syllables from [hunspell-vi](https://github.com/1ec5/hunspell-vi) (GPL-3.0, Ivan Garcia, Nguyễn Xuân Minh, after Prof. Hồ Ngọc Đức). Details: [core/data/README.md](core/data/README.md).

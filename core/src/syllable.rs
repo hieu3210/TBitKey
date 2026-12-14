@@ -74,7 +74,7 @@ const RHYMES: &[&str] = &[
     "uenh", "uech", "uen", "uo", "uoc", "uoi", "uom", "uon", "uong", "uop", "uot", "uou", "uy",
     "uya", "uyu", "uych", "uynh", "uyp", "uyt", "uyen", "uyet",
     // y yê (also after qu: quy, quýt, quỳnh, quyết)
-    "y", "yem", "yen", "yet", "yeu", "ych", "ynh", "yp", "yt",
+    "y", "yem", "yen", "yeng", "yet", "yeu", "ych", "ynh", "yp", "yt",
 ];
 
 /// Vowel nuclei with their marks: `^` circumflex, `(` breve, `+` horn after the letter.
@@ -82,7 +82,7 @@ const NUCLEI: &[&str] = &[
     "a", "a(", "a^", "e", "e^", "i", "o", "o^", "o+", "u", "u+", "y", "ai", "ao", "au", "ay",
     "a^u", "a^y", "eo", "e^u", "ia", "ie^", "iu", "oa", "oa(", "oe", "oi", "o^i", "o+i", "oo",
     "ua", "ua^", "ue^", "ui", "uo^", "uo+", "u+o+", "u+a", "u+i", "u+u", "uy", "ye^", "oai", "oay",
-    "oao", "oeo", "ie^u", "ye^u", "uo^i", "u+o+i", "u+o+u", "uya", "uye^", "uyu",
+    "oao", "oeo", "ie^u", "ye^u", "uo^i", "u+o+i", "u+o+u", "uya", "uye^", "uyu", "ua^y",
 ];
 
 /// Does `nuc` carry exactly the letters and marks of some nucleus?
@@ -306,7 +306,10 @@ impl Syllable {
             return true; // consonants only, e.g. "đ"
         }
         let rhyme: String = self.chars[s.init_end..].iter().map(|v| v.base).collect();
-        RHYMES.contains(&rhyme.as_str()) && nucleus_exact(&self.chars[s.init_end..s.nuc_end])
+        RHYMES.contains(&rhyme.as_str())
+            && nucleus_exact(&self.chars[s.init_end..s.nuc_end])
+            // A stop final (c, ch, p, t) takes sắc or nặng: "bôt" is no word.
+            && self.stop_final_has_tone()
     }
 
     /// Can this still become (or is it) a Vietnamese syllable?

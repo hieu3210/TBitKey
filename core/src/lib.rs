@@ -11,12 +11,14 @@
 //! Licensed under GPL-3.0-or-later.
 
 pub mod charset;
+pub mod detect;
 pub mod emoji;
 pub mod engine;
 pub mod english;
 pub mod ffi;
 pub mod input_method;
 pub mod letter;
+pub mod lexicon;
 pub mod macros;
 pub mod syllable;
 

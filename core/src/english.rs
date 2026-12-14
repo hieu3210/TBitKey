@@ -1,6 +1,7 @@
 //! Common English words that Telex would otherwise turn into Vietnamese
 //! syllables ("test" → "tét", "class" → "clas", "was" → "ứa"). At the end of
-//! such a word the keys are restored as typed.
+//! such a word the keys are restored as typed, whatever else says (the word
+//! lists in [`crate::lexicon`] decide the rest, see [`crate::detect`]).
 //!
 //! Only words whose keys are an unusual way to type a Vietnamese word are
 //! listed: the tone key sits mid-word (te**s**t), a letter is doubled
@@ -31,11 +32,29 @@ pub fn is_english(raw: &str) -> bool {
     WORDS.binary_search(&lower.as_str()).is_ok()
 }
 
+/// Common English words whose Vietnamese reading is rare as a word of its
+/// own: after an English word they are English too ("Download this file",
+/// "What is it"). Words whose reading is common Vietnamese (ít, sẽ, có, tô,
+/// ơn, cả, tên …) are never listed.
+const CONTEXT_WORDS: &[&str] = &[
+    "air", "boom", "burn", "burns", "has", "her", "his", "how", "if", "is", "nor", "now", "of",
+    "see", "seen", "this", "turn", "turns", "us", "won",
+];
+
+/// Is `raw` (the keys of a word, any case) one of [`CONTEXT_WORDS`]?
+pub fn is_context_word(raw: &str) -> bool {
+    raw.len() <= 6
+        && CONTEXT_WORDS
+            .binary_search(&raw.to_ascii_lowercase().as_str())
+            .is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
     fn sorted_and_lowercase() {
         assert!(super::WORDS.windows(2).all(|w| w[0] < w[1]));
+        assert!(super::CONTEXT_WORDS.windows(2).all(|w| w[0] < w[1]));
         assert!(super::WORDS
             .iter()
             .all(|w| w.bytes().all(|b| b.is_ascii_lowercase())));

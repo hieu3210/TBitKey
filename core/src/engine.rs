@@ -7,10 +7,12 @@
 //! (`ss`, `aaa`, `ww`) and English restore simple and always consistent.
 
 use crate::charset::{encode, Charset};
+use crate::detect::{self, key_facts, restore_choice, restore_choice_so_far};
 use crate::emoji::EmojiTable;
 use crate::input_method::{apply_key, InputMethod};
 use crate::letter::decompose;
 use crate::letter::{Mark, Tone};
+use crate::lexicon::{is_english_prefix, is_vietnamese_syllable};
 use crate::macros::MacroTable;
 use crate::syllable::Syllable;
 
@@ -80,7 +82,26 @@ pub struct Engine {
     screen_len: usize,
     /// More was typed than any code is long: no emoji until the next space.
     typed_overflow: bool,
+    /// The last word was English: the next ambiguous one may be too.
+    english_context: bool,
+    /// No word yet since the start, a reset or the end of a sentence.
+    sentence_start: bool,
+    /// Ambiguous words at the start of a sentence that stayed Vietnamese
+    /// ("This" → Thí, "is" → í): English again if an English word follows.
+    pending: Vec<Pending>,
 }
+
+/// A word that may still turn out English: its keys, what is on screen for
+/// it, and the whitespace typed after it.
+#[derive(Clone, Debug, Default)]
+struct Pending {
+    raw: String,
+    shown: String,
+    space: char,
+}
+
+/// Most ambiguous words looked back on ("This is a …").
+const MAX_PENDING: usize = 3;
 
 /// Longest emoji code tracked (in keys).
 const MAX_CODE: usize = 24;
@@ -90,6 +111,7 @@ impl Engine {
         Engine {
             config,
             enabled: true,
+            sentence_start: true,
             ..Default::default()
         }
     }
@@ -113,6 +135,9 @@ impl Engine {
     pub fn reset(&mut self) {
         self.end_word();
         self.clear_typed();
+        self.english_context = false;
+        self.sentence_start = true;
+        self.pending.clear();
     }
 
     /// The word ended (punctuation, space): keep what was typed for emoji codes.
@@ -177,10 +202,16 @@ impl Engine {
             return Output::PassThrough;
         }
         if key.is_whitespace() {
-            let out = self
-                .emoji_for_typed(key)
-                .unwrap_or_else(|| self.word_break(key));
-            self.reset();
+            let out = match self.emoji_for_typed(key) {
+                Some(out) => {
+                    self.pending.clear();
+                    self.english_context = false;
+                    out
+                }
+                None => self.word_break(key),
+            };
+            self.end_word();
+            self.clear_typed();
             return out;
         }
         let out = self.process_word_char(key);
@@ -222,6 +253,7 @@ impl Engine {
 
     fn backspace_in_word(&mut self) -> Output {
         if self.logical.is_empty() {
+            self.pending.clear();
             self.end_word();
             return Output::PassThrough;
         }
@@ -257,16 +289,23 @@ impl Engine {
 
     fn word_break(&mut self, key: char) -> Output {
         if self.logical.is_empty() {
+            // Another space or a punctuation mark: nothing to look back on.
+            self.pending.clear();
+            if matches!(key, '.' | '!' | '?' | '\n' | '\r') {
+                self.sentence_start = true;
+                self.english_context = false;
+            }
             return Output::PassThrough;
         }
         let raw: String = self.raw.iter().collect();
-        let restore = self.restore_text();
         if self.config.macro_enabled {
             let exp = self
                 .macros
                 .expand(&self.logical)
                 .or_else(|| self.macros.expand(&raw));
             if let Some(e) = exp {
+                self.pending.clear();
+                self.sentence_start = false;
                 let mut text = encode(&e, self.config.charset);
                 text.push(key);
                 return Output::Replace {
@@ -275,49 +314,149 @@ impl Engine {
                 };
             }
         }
-        // A changed word goes back to the keys as typed when it did not end as
-        // a Vietnamese syllable ("user" briefly shows "ủe"; at the space it is
-        // "user"), or when it is a common English word Telex would mangle
-        // ("test", "class", "was").
-        let telex = matches!(
-            self.config.input_method,
-            InputMethod::Telex | InputMethod::SimpleTelex
-        );
-        // An abbreviation with đ (ĐHQG, BĐCL) stays; English ones are listed.
-        let abbreviation = self.syl.is_abbreviation() && self.syl.has_stroke();
-        let not_vietnamese = self.raw.len() <= MAX_WORD
-            && self.syl.locks == 0
-            && !abbreviation
-            && !self.syl.is_complete();
-        let undo_then_more = self.undo_then_more();
-        // A mark doubled in after a stop final but no sắc/nặng: "photo" →
-        // phôt, "data" → dât are English ("tranaf" → trần stays).
-        let late_mark_not_vietnamese =
-            telex && self.syl.late_mark && !self.syl.stop_final_has_tone();
-        if self.config.spell_check
-            && self.logical != restore
-            && (not_vietnamese
-                || undo_then_more
-                || late_mark_not_vietnamese
-                || (telex
-                    && (crate::english::is_english(&raw) || crate::english::is_english(&restore))))
-        {
-            let mut text = encode(&restore, self.config.charset);
-            text.push(key);
-            return Output::Replace {
-                backspaces: self.shown.chars().count(),
-                text,
+        let restored = if self.config.spell_check && self.logical != raw {
+            self.english_restore(&raw)
+        } else {
+            None
+        };
+        let text = restored.clone().unwrap_or_else(|| self.logical.clone());
+        let english = self.config.spell_check
+            && self.config.input_method.is_telex()
+            && (raw == "I"
+                || (detect::is_english(&text)
+                    && (restored.is_some()
+                        || !self.syl.is_complete()
+                        || !is_vietnamese_syllable(&self.syl))));
+        let charset = self.config.charset;
+        let mut out = match &restored {
+            Some(t) if *t != self.logical => {
+                let mut t = encode(t, charset);
+                t.push(key);
+                Output::Replace {
+                    backspaces: self.shown.chars().count(),
+                    text: t,
+                }
+            }
+            _ => Output::PassThrough,
+        };
+        if !key.is_whitespace() {
+            self.pending.clear();
+        } else if english && !self.pending.is_empty() {
+            // "Thí í a test": the sentence is English after all.
+            let mut backspaces = self.shown.chars().count();
+            let mut t = String::new();
+            for p in self.pending.drain(..) {
+                backspaces += p.shown.chars().count() + 1;
+                t.push_str(&encode(&p.raw, charset));
+                t.push(p.space);
+            }
+            t.push_str(&encode(&text, charset));
+            t.push(key);
+            out = Output::Replace {
+                backspaces,
+                text: t,
             };
+        } else if !english && self.may_be_english_later(&raw, restored.is_some()) {
+            self.pending.push(Pending {
+                raw,
+                shown: self.shown.clone(),
+                space: key,
+            });
+        } else {
+            self.pending.clear();
         }
-        Output::PassThrough
+        self.english_context = english;
+        self.sentence_start = matches!(key, '.' | '!' | '?' | '\n' | '\r')
+            || (self.sentence_start && !self.pending.is_empty());
+        out
     }
 
-    /// The keys of the word as text, for a word shown or restored as typed.
-    fn restore_text(&self) -> String {
-        if !self.config.input_method.is_telex() {
-            return self.raw.iter().collect();
+    /// Can this word, which stayed Vietnamese, still turn out English when
+    /// an English word follows? Only at the start of a sentence: a word that
+    /// reads rare in Vietnamese ("This" → Thí, "Is" → Í), or a one-letter
+    /// word between such words ("a").
+    fn may_be_english_later(&self, raw: &str, restored: bool) -> bool {
+        if !self.config.spell_check
+            || !self.config.input_method.is_telex()
+            || restored
+            || self.pending.len() >= MAX_PENDING
+            || !(self.sentence_start || !self.pending.is_empty())
+        {
+            return false;
         }
-        collapse_repeats(&self.raw)
+        let context_word = self.logical != raw && crate::english::is_context_word(raw);
+        let one_letter =
+            !self.pending.is_empty() && self.logical == raw && raw.chars().count() == 1;
+        context_word || one_letter
+    }
+
+    /// The text a changed word goes back to at its end, if it is not to stay
+    /// Vietnamese. A word goes back to its keys when it did not end as a
+    /// Vietnamese syllable ("user" briefly shows "ủe"; at the space it is
+    /// "user"). In Telex also when it is English by its keys or by the word
+    /// lists; see [`crate::detect`].
+    fn english_restore(&self, raw: &str) -> Option<String> {
+        if self.raw.len() > MAX_WORD {
+            return None;
+        }
+        // An abbreviation with đ (ĐHQG, BĐCL) stays.
+        let abbreviation = self.syl.is_abbreviation() && self.syl.has_stroke();
+        let complete = self.syl.is_complete();
+        if !self.config.input_method.is_telex() {
+            let not_vietnamese = self.syl.locks == 0 && !abbreviation && !complete;
+            return not_vietnamese.then(|| raw.to_owned());
+        }
+        // Common English words that Telex would turn into Vietnamese ones
+        // ("test" → tét, "class", "was").
+        if crate::english::is_english(raw) {
+            return Some(raw.to_owned());
+        }
+        if abbreviation {
+            return None;
+        }
+        let cfg = &self.config;
+        let facts = key_facts(&self.raw, cfg.input_method, cfg.telex_brackets, cfg.w_to_u);
+        let back = || {
+            let text = restore_choice(raw, &facts);
+            if text != raw || detect::is_english(raw) {
+                return text;
+            }
+            // Keys pressed three times in a row ("Faceboook" → "Facebook").
+            collapse_repeats(&self.raw)
+        };
+        if !complete {
+            return Some(back());
+        }
+        // A mark doubled in after a stop final but no sắc/nặng: "photo" →
+        // phôt, "data" → dât are English ("tranaf" → trần stays).
+        if self.syl.late_mark && !self.syl.stop_final_has_tone() {
+            return Some(back());
+        }
+        // A Vietnamese spelling that is an English word: English when the
+        // syllable is not in use ("down" → dơn) or the keys are no way to
+        // type it ("horse" → hóe, "basis" → bais).
+        if detect::is_english(raw) && (facts.unusual || !is_vietnamese_syllable(&self.syl)) {
+            return Some(raw.to_owned());
+        }
+        // After an English word, an English word whose Vietnamese reading
+        // is rare on its own ("Download this", "What is it").
+        if self.english_context && crate::english::is_context_word(raw) {
+            return Some(raw.to_owned());
+        }
+        None
+    }
+
+    /// The keys of the word as text, for a word shown as typed while typing.
+    fn restore_text(&self) -> String {
+        let raw: String = self.raw.iter().collect();
+        if !self.config.input_method.is_telex() {
+            return raw;
+        }
+        let collapsed = collapse_repeats(&self.raw);
+        if collapsed != raw && is_english_prefix(&raw) {
+            return raw;
+        }
+        collapsed
     }
 
     /// A doubled key undid a mark and more letters followed ("daddy": dd →
@@ -375,7 +514,9 @@ impl Engine {
         // Letters after an undo: show the word as it will end, so "coffee"
         // and "Mississippi" never lose a letter on screen.
         if cfg.spell_check && self.undo_then_more() {
-            return self.restore_text();
+            let raw: String = self.raw.iter().collect();
+            let facts = key_facts(&self.raw, cfg.input_method, cfg.telex_brackets, cfg.w_to_u);
+            return restore_choice_so_far(&raw, &facts);
         }
         let mut s = String::with_capacity(self.raw.len() * 3);
         self.syl.render_into(cfg.modern_tone, &mut s);

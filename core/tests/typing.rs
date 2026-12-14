@@ -424,3 +424,97 @@ fn late_marks_skip_non_finals_without_spell_check() {
     assert_eq!(type_text("Download", &c), "Dơnload");
     assert_eq!(type_text("tranaf", &c), "trần");
 }
+
+#[test]
+fn english_words_typed_with_a_correction() {
+    // A key pressed again to undo a mark, then the word goes on: the word as
+    // it showed, unless the keys as typed are the English word.
+    check(
+        InputMethod::Telex,
+        &[
+            ("dowwnload ", "download "),
+            ("powwer ", "power "),
+            ("Tassk ", "Task "),
+            ("Sirr ", "Sir "),
+            ("buss ", "bus "),
+            ("ass ", "as "),
+            ("coffee ", "coffee "),
+            ("sorry ", "sorry "),
+            ("lesson ", "lesson "),
+            ("message ", "message "),
+            ("fuss ", "fuss "),
+            ("daddy ", "daddy "),
+            ("Jessica ", "Jessica "),
+            ("Mississippi ", "Mississippi "),
+        ],
+    );
+}
+
+#[test]
+fn english_words_by_word_lists() {
+    check(
+        InputMethod::Telex,
+        &[
+            // A stop final takes sắc or nặng: bôt, kêp are no Vietnamese.
+            ("boot ", "boot "),
+            ("keep ", "keep "),
+            ("meet ", "meet "),
+            ("loop ", "loop "),
+            // Keys no Vietnamese typist uses for the word.
+            ("horse ", "horse "),
+            ("there ", "there "),
+            ("these ", "these "),
+            ("basis ", "basis "),
+            ("defend ", "defend "),
+            ("reset ", "reset "),
+            // A Vietnamese spelling that is no syllable in use.
+            ("down ", "down "),
+            ("gown ", "gown "),
+            // Names with a capital, acronyms in capitals.
+            ("Paris ", "Paris "),
+            ("Laura ", "Laura "),
+            ("NASA ", "NASA "),
+        ],
+    );
+}
+
+#[test]
+fn english_sentences() {
+    check(
+        InputMethod::Telex,
+        &[
+            ("What is this ", "What is this "),
+            ("Download this file now ", "Download this file now "),
+            ("I see how it works ", "I see how it works "),
+            (
+                "This is a test of the system ",
+                "This is a test of the system ",
+            ),
+            ("Is this ok ", "Is this ok "),
+            ("If you see this ", "If you see this "),
+        ],
+    );
+}
+
+#[test]
+fn vietnamese_around_english_words() {
+    check(
+        InputMethod::Telex,
+        &[
+            ("Tooi cos file nayf ", "Tôi có file này "),
+            ("Minhf sex download file sau ", "Mình sẽ download file sau "),
+            (
+                "deadline cuar project nayf laf thuws hai ",
+                "deadline của project này là thứ hai ",
+            ),
+            ("Update beenf nayf ", "Update bền này "),
+            ("This sinh caanf mang ther ", "Thí sinh cần mang thẻ "),
+            ("If ajch quas ", "Ì ạch quá "),
+            ("Gias sir online ", "Giá sỉ online "),
+            ("Thus thaajt ", "Thú thật "),
+            ("chuyeenr khoanr tieenf ", "chuyển khoản tiền "),
+            ("khuaays ddeeuf ", "khuấy đều "),
+            ("chim yeengr ", "chim yểng "),
+        ],
+    );
+}
