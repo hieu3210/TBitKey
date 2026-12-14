@@ -335,8 +335,10 @@ fn triple_key_undo_is_not_typed_again() {
             ("offf ", "off "),
             ("successs ", "success "),
             ("awww ", "aww "),
-            ("Wwhat ", "What "),
-            ("Wwhat", "What"),
+            ("What ", "What "),
+            ("www ", "www "),
+            ("www.", "www."),
+            ("WWDC ", "WWDC "),
             ("Grrr ", "Grrr "),
             ("zzz ", "zzz "),
             ("Mississippi", "Mississippi"),
@@ -347,6 +349,51 @@ fn triple_key_undo_is_not_typed_again() {
             ("daddy ", "daddy "),
             ("coffee ", "coffee "),
             ("seee ", "see "),
+        ],
+    );
+}
+
+#[test]
+fn abbreviations_keep_dd() {
+    // Consonant-only words are abbreviations: đ anywhere, with or without
+    // English detection.
+    let cases: &[(&str, &str)] = &[
+        ("BDDCL ", "BĐCL "),
+        ("DDHQG ", "ĐHQG "),
+        ("HDDND ", "HĐND "),
+        ("HDDQT ", "HĐQT "),
+        ("PGDD ", "PGĐ "),
+        ("SDDT ", "SĐT "),
+        ("QDD-UBND ", "QĐ-UBND "),
+        ("NDD-CP ", "NĐ-CP "),
+        ("GDDDT ", "GDĐT "),
+        ("DDTDDD ", "ĐTDĐ "),
+        ("DDHDDCDD ", "ĐHĐCĐ "),
+        ("bddcl ", "bđcl "),
+        ("UBND ", "UBND "),
+        ("TPHCM ", "TPHCM "),
+        ("DDR ", "DDR "),
+        ("DDR4 ", "DDR4 "),
+        ("ddd ", "dd "),
+        ("Download ", "Download "),
+        ("middle ", "middle "),
+        ("ddi ", "đi "),
+    ];
+    check(InputMethod::Telex, cases);
+    let off = Config {
+        spell_check: false,
+        ..Config::default()
+    };
+    for (keys, want) in &cases[..11] {
+        assert_eq!(type_text(keys, &off), *want, "spell check off: {keys:?}");
+    }
+    check(
+        InputMethod::Vni,
+        &[
+            ("BD9CL ", "BĐCL "),
+            ("D9HQG ", "ĐHQG "),
+            ("GDD9T ", "GDĐT "),
+            ("HD9ND ", "HĐND "),
         ],
     );
 }

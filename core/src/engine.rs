@@ -283,8 +283,12 @@ impl Engine {
             self.config.input_method,
             InputMethod::Telex | InputMethod::SimpleTelex
         );
-        let not_vietnamese =
-            self.raw.len() <= MAX_WORD && self.syl.locks == 0 && !self.syl.is_complete();
+        // An abbreviation with đ (ĐHQG, BĐCL) stays; English ones are listed.
+        let abbreviation = self.syl.is_abbreviation() && self.syl.has_stroke();
+        let not_vietnamese = self.raw.len() <= MAX_WORD
+            && self.syl.locks == 0
+            && !abbreviation
+            && !self.syl.is_complete();
         let undo_then_more = self.undo_then_more();
         // A mark doubled in after a stop final but no sắc/nặng: "photo" →
         // phôt, "data" → dât are English ("tranaf" → trần stays).
@@ -313,8 +317,7 @@ impl Engine {
         if !self.config.input_method.is_telex() {
             return self.raw.iter().collect();
         }
-        let lone_w = self.config.input_method == InputMethod::Telex && self.config.w_to_u;
-        collapse_repeats(&self.raw, lone_w)
+        collapse_repeats(&self.raw)
     }
 
     /// A doubled key undid a mark and more letters followed ("daddy": dd →
@@ -361,7 +364,11 @@ impl Engine {
             );
             // After an explicit undo (ss, aaa, a11 …) the user wants literal
             // text, so the word is no longer checked.
-            if cfg.spell_check && self.syl.locks == 0 && !self.syl.is_plausible() {
+            if cfg.spell_check
+                && self.syl.locks == 0
+                && !self.syl.is_abbreviation()
+                && !self.syl.is_plausible()
+            {
                 return self.restore_text();
             }
         }
@@ -427,10 +434,9 @@ fn diff(old: &str, new: &str) -> Output {
 /// Telex keys as text, the way repeated keys read on screen. A key pressed
 /// three times in a row where a pair would set a mark is an undo: the word
 /// keeps two ("Gooogle" → "Google", "Faceboook" → "Facebook", "bosss" →
-/// "boss"). Tone keys only count after a vowel ("Grrr" stays), `d` only in a
-/// word that starts with d (đ). A `w` pressed twice with no vowel before it
-/// is one W ("Wwhat" → "What", as "ww" types "w").
-fn collapse_repeats(raw: &[char], lone_w_is_u: bool) -> String {
+/// "boss"). Tone keys and `w` only count after a vowel ("Grrr", "www" and
+/// "WWDC" stay as typed), `d` only in a word that starts with d (đ).
+fn collapse_repeats(raw: &[char]) -> String {
     let lower = |c: char| c.to_ascii_lowercase();
     let starts_with_d = raw.first().is_some_and(|&c| lower(c) == 'd');
     let mut out = String::with_capacity(raw.len());
@@ -442,23 +448,14 @@ fn collapse_repeats(raw: &[char], lone_w_is_u: bool) -> String {
         let prev_is_vowel = i > 0 && crate::letter::is_vowel(lower(raw[i - 1]));
         let undo = match k {
             'a' | 'e' | 'o' => run >= 3,
-            // A w with nothing to mark stays a w when w → ư is off.
-            'w' => run >= 3 && (after_vowel || lone_w_is_u),
+            'w' => run >= 3 && after_vowel,
             'd' => run >= 3 && starts_with_d,
             's' | 'f' | 'r' | 'x' | 'j' => run >= 3 && prev_is_vowel,
             _ => false,
         };
-        let lone_w = k == 'w' && run == 2 && lone_w_is_u && !after_vowel;
-        // Drop the key that undid the mark (the third, or the second `w`).
-        let skip = if undo {
-            Some(2)
-        } else if lone_w {
-            Some(1)
-        } else {
-            None
-        };
         for (j, &c) in raw[i..i + run].iter().enumerate() {
-            if Some(j) != skip {
+            // Leave out the key that undid the mark (the third).
+            if !(undo && j == 2) {
                 out.push(c);
             }
         }

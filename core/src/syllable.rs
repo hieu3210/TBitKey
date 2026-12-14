@@ -181,6 +181,19 @@ impl Syllable {
         self.chars.iter().any(|c| c.is_vowel())
     }
 
+    /// Letters only and no vowel, as in an abbreviation (ĐHQG, BĐCL, HĐND).
+    /// Nothing but đ can change in such a word, so it is never checked as a
+    /// syllable.
+    pub fn is_abbreviation(&self) -> bool {
+        !self.chars.is_empty()
+            && !self.has_vowel()
+            && self.chars.iter().all(|c| c.base.is_ascii_alphabetic())
+    }
+
+    pub fn has_stroke(&self) -> bool {
+        self.chars.iter().any(|c| c.mark == Mark::Stroke)
+    }
+
     pub fn split(&self) -> Split {
         let c = &self.chars;
         let n = c.len();

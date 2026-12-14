@@ -11,7 +11,7 @@
 const WORDS: &[&str] = &[
     "access", "across", "address", "array", "arrays", "assess", "assist", "best", "bias", "bliss",
     "boost", "boss", "brass", "buffer", "burst", "cast", "chess", "chest", "class", "coast",
-    "coffee", "confess", "cost", "costs", "cross", "dad", "did", "discuss", "door", "dress",
+    "coffee", "confess", "cost", "costs", "cross", "dad", "ddr", "did", "discuss", "door", "dress",
     "dust", "effort", "express", "fist", "gas", "germ", "ghost", "glass", "grass", "guess", "harm",
     "host", "hosts", "impress", "issue", "issues", "kiss", "last", "less", "list", "lists",
     "loser", "loss", "lost", "mass", "mess", "miss", "mist", "more", "moss", "most", "must",

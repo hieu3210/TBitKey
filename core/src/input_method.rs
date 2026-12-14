@@ -322,11 +322,18 @@ fn apply_horn(
 }
 
 fn apply_stroke(syl: &mut Syllable, key: char, method: InputMethod) -> bool {
-    if syl.locks & lock::STROKE != 0 || syl.chars.is_empty() || syl.chars[0].base != 'd' {
+    if syl.locks & lock::STROKE != 0 || syl.chars.is_empty() {
         return false;
     }
     // Telex/VIQR need the second `d`; first `d` is a literal.
-    if (method.is_telex() || method == InputMethod::Viqr) && !key.eq_ignore_ascii_case(&'d') {
+    let doubled = method.is_telex() || method == InputMethod::Viqr;
+    if doubled && !key.eq_ignore_ascii_case(&'d') {
+        return false;
+    }
+    if !syl.has_vowel() {
+        return stroke_in_abbreviation(syl, key, doubled);
+    }
+    if syl.chars[0].base != 'd' {
         return false;
     }
     if syl.chars[0].mark == Mark::Stroke {
@@ -335,6 +342,42 @@ fn apply_stroke(syl: &mut Syllable, key: char, method: InputMethod) -> bool {
         syl.chars.push(VChar::plain(key));
     } else {
         syl.chars[0].mark = Mark::Stroke;
+    }
+    true
+}
+
+/// Consonants only, as in an abbreviation (BĐCL, HĐND, ĐHQG, GDĐT): đ can be
+/// any letter. Telex/VIQR mark the `d` just before the key; VNI's 9 marks the
+/// last `d`. A third `d` in a row after other letters starts a new đ ("GDDDT"
+/// → GDĐT, "DDTDDD" → ĐTDĐ); at the start of the word it is the usual undo
+/// ("ddd" → "dd").
+fn stroke_in_abbreviation(syl: &mut Syllable, key: char, doubled: bool) -> bool {
+    let n = syl.chars.len();
+    let i = if doubled {
+        n - 1
+    } else {
+        match (0..n).rev().find(|&i| syl.chars[i].base == 'd') {
+            Some(i) => i,
+            None => return false,
+        }
+    };
+    if syl.chars[i].base != 'd' {
+        return false;
+    }
+    if syl.chars[i].mark != Mark::Stroke {
+        syl.chars[i].mark = Mark::Stroke;
+        return true;
+    }
+    let after_letters = doubled && i > 0 && syl.chars[i - 1].base != 'd';
+    syl.chars[i].mark = Mark::None;
+    if after_letters {
+        // "GDĐ" + d: the đ was "d" + a new "đ".
+        let mut d = VChar::plain(key);
+        d.mark = Mark::Stroke;
+        syl.chars.push(d);
+    } else {
+        syl.locks |= lock::STROKE;
+        syl.chars.push(VChar::plain(key));
     }
     true
 }
