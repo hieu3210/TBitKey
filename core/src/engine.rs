@@ -260,6 +260,7 @@ impl Engine {
             return Output::PassThrough;
         }
         let raw: String = self.raw.iter().collect();
+        let restore = self.restore_text();
         if self.config.macro_enabled {
             let exp = self
                 .macros
@@ -284,26 +285,20 @@ impl Engine {
         );
         let not_vietnamese =
             self.raw.len() <= MAX_WORD && self.syl.locks == 0 && !self.syl.is_complete();
-        // A doubled key undid a mark and more letters followed ("daddy": dd →
-        // đ, ddd → dd, then "dy"; "coffee"): the keys were meant as typed.
-        // An undo on the last key ("buss" → "bus") is kept.
-        let undo_then_more = telex
-            && self.raw.len() <= MAX_WORD
-            && self.syl.locks != 0
-            && !self.syl.is_complete()
-            && self.locks_before_last_key() != 0;
+        let undo_then_more = self.undo_then_more();
         // A mark doubled in after a stop final but no sắc/nặng: "photo" →
         // phôt, "data" → dât are English ("tranaf" → trần stays).
         let late_mark_not_vietnamese =
             telex && self.syl.late_mark && !self.syl.stop_final_has_tone();
         if self.config.spell_check
-            && self.logical != raw
+            && self.logical != restore
             && (not_vietnamese
                 || undo_then_more
                 || late_mark_not_vietnamese
-                || (telex && crate::english::is_english(&raw)))
+                || (telex
+                    && (crate::english::is_english(&raw) || crate::english::is_english(&restore))))
         {
-            let mut text = encode(&raw, self.config.charset);
+            let mut text = encode(&restore, self.config.charset);
             text.push(key);
             return Output::Replace {
                 backspaces: self.shown.chars().count(),
@@ -311,6 +306,26 @@ impl Engine {
             };
         }
         Output::PassThrough
+    }
+
+    /// The keys of the word as text, for a word shown or restored as typed.
+    fn restore_text(&self) -> String {
+        if !self.config.input_method.is_telex() {
+            return self.raw.iter().collect();
+        }
+        let lone_w = self.config.input_method == InputMethod::Telex && self.config.w_to_u;
+        collapse_repeats(&self.raw, lone_w)
+    }
+
+    /// A doubled key undid a mark and more letters followed ("daddy": dd →
+    /// đ, ddd → dd, then "dy"; "coffee"): the keys were meant as typed.
+    /// An undo on the last key ("buss" → "bus") is kept.
+    fn undo_then_more(&self) -> bool {
+        self.config.input_method.is_telex()
+            && self.raw.len() <= MAX_WORD
+            && self.syl.locks != 0
+            && !self.syl.is_complete()
+            && self.locks_before_last_key() != 0
     }
 
     /// Undo locks of the word without its last key.
@@ -331,10 +346,10 @@ impl Engine {
 
     /// Renders the raw keys of the current word.
     fn render_raw(&mut self) -> String {
-        let cfg = &self.config;
         if self.raw.len() > MAX_WORD {
-            return self.raw.iter().collect();
+            return self.restore_text();
         }
+        let cfg = &self.config;
         self.syl.clear();
         for &k in &self.raw {
             apply_key(
@@ -347,8 +362,13 @@ impl Engine {
             // After an explicit undo (ss, aaa, a11 …) the user wants literal
             // text, so the word is no longer checked.
             if cfg.spell_check && self.syl.locks == 0 && !self.syl.is_plausible() {
-                return self.raw.iter().collect();
+                return self.restore_text();
             }
+        }
+        // Letters after an undo: show the word as it will end, so "coffee"
+        // and "Mississippi" never lose a letter on screen.
+        if cfg.spell_check && self.undo_then_more() {
+            return self.restore_text();
         }
         let mut s = String::with_capacity(self.raw.len() * 3);
         self.syl.render_into(cfg.modern_tone, &mut s);
@@ -402,6 +422,49 @@ fn diff(old: &str, new: &str) -> Output {
     let backspaces = old.chars().count() - common;
     let text: String = new.chars().skip(common).collect();
     Output::Replace { backspaces, text }
+}
+
+/// Telex keys as text, the way repeated keys read on screen. A key pressed
+/// three times in a row where a pair would set a mark is an undo: the word
+/// keeps two ("Gooogle" → "Google", "Faceboook" → "Facebook", "bosss" →
+/// "boss"). Tone keys only count after a vowel ("Grrr" stays), `d` only in a
+/// word that starts with d (đ). A `w` pressed twice with no vowel before it
+/// is one W ("Wwhat" → "What", as "ww" types "w").
+fn collapse_repeats(raw: &[char], lone_w_is_u: bool) -> String {
+    let lower = |c: char| c.to_ascii_lowercase();
+    let starts_with_d = raw.first().is_some_and(|&c| lower(c) == 'd');
+    let mut out = String::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let k = lower(raw[i]);
+        let run = raw[i..].iter().take_while(|&&c| lower(c) == k).count();
+        let after_vowel = raw[..i].iter().any(|&c| crate::letter::is_vowel(lower(c)));
+        let prev_is_vowel = i > 0 && crate::letter::is_vowel(lower(raw[i - 1]));
+        let undo = match k {
+            'a' | 'e' | 'o' => run >= 3,
+            // A w with nothing to mark stays a w when w → ư is off.
+            'w' => run >= 3 && (after_vowel || lone_w_is_u),
+            'd' => run >= 3 && starts_with_d,
+            's' | 'f' | 'r' | 'x' | 'j' => run >= 3 && prev_is_vowel,
+            _ => false,
+        };
+        let lone_w = k == 'w' && run == 2 && lone_w_is_u && !after_vowel;
+        // Drop the key that undid the mark (the third, or the second `w`).
+        let skip = if undo {
+            Some(2)
+        } else if lone_w {
+            Some(1)
+        } else {
+            None
+        };
+        for (j, &c) in raw[i..i + run].iter().enumerate() {
+            if Some(j) != skip {
+                out.push(c);
+            }
+        }
+        i += run;
+    }
+    out
 }
 
 fn strip_tones(s: &str) -> String {

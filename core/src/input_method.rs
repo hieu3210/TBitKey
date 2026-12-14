@@ -43,7 +43,7 @@ impl InputMethod {
         }
     }
 
-    fn is_telex(self) -> bool {
+    pub(crate) fn is_telex(self) -> bool {
         matches!(self, InputMethod::Telex | InputMethod::SimpleTelex)
     }
 
@@ -294,8 +294,10 @@ fn apply_horn(
             syl.chars[i].mark = Mark::None;
             syl.locks |= lock::HORN;
             if syl.chars[i].from_w {
-                // "ww" → "w"
+                // "ww" → "w", in the case of the first w ("Ww" → "W").
+                let upper = syl.chars[i].upper;
                 syl.chars[i] = VChar::plain(key);
+                syl.chars[i].upper = upper;
             } else {
                 syl.chars.push(VChar::plain(key));
             }

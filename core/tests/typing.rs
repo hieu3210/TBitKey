@@ -180,6 +180,10 @@ fn backspace() {
     assert_eq!(type_text(&format!("hoanf{bs}"), &c), "hòa");
     assert_eq!(type_text(&format!("taaa{bs}"), &c), "ta");
     assert_eq!(type_text(&format!("a{bs}{bs}"), &c), "");
+    assert_eq!(type_text(&format!("Faceboook{bs}"), &c), "Faceboo");
+    assert_eq!(type_text(&format!("Faceboook{bs}k "), &c), "Facebook ");
+    assert_eq!(type_text(&format!("Gooogle{bs}{bs}le "), &c), "Google ");
+    assert_eq!(type_text(&format!("coffee{bs}{bs}ee "), &c), "coffee ");
 }
 
 #[test]
@@ -312,6 +316,37 @@ fn english_words_with_late_mark_keys() {
             ("coffee ", "coffee "),
             ("did ", "did "),
             ("dad ", "dad "),
+        ],
+    );
+}
+
+#[test]
+fn triple_key_undo_is_not_typed_again() {
+    // "ooo" shows "oo"; at the space the word keeps what it showed.
+    check(
+        InputMethod::Telex,
+        &[
+            ("Gooogle ", "Google "),
+            ("gooogle ", "google "),
+            ("GOOOGLE ", "GOOGLE "),
+            ("Boook ", "Book "),
+            ("Faceboook ", "Facebook "),
+            ("bosss ", "boss "),
+            ("offf ", "off "),
+            ("successs ", "success "),
+            ("awww ", "aww "),
+            ("Wwhat ", "What "),
+            ("Wwhat", "What"),
+            ("Grrr ", "Grrr "),
+            ("zzz ", "zzz "),
+            ("Mississippi", "Mississippi"),
+            ("coffe", "coffe"),
+            ("baaack ", "baack "),
+            ("dddo ", "ddo "),
+            ("Google ", "Google "),
+            ("daddy ", "daddy "),
+            ("coffee ", "coffee "),
+            ("seee ", "see "),
         ],
     );
 }
