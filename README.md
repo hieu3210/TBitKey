@@ -15,7 +15,18 @@
   <a href="https://tbit.vn/tbitkey/">🌐 Trang chủ / Website</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/hieu3210/TBitKey/releases/latest"><img src="https://img.shields.io/github/v/release/hieu3210/TBitKey?label=phi%C3%AAn%20b%E1%BA%A3n&color=2ea44f" alt="Phiên bản"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-555" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4" alt="Windows 10 | 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
+</p>
+
 <p align="center"><sub>Một sản phẩm của <a href="https://tbit.vn">TBit – Công nghệ số Tây Bắc</a> · <a href="https://tbit.vn/dich-vu/">Sản phẩm khác</a></sub></p>
+
+> [!NOTE]
+> 🎉 **TBitKey 1.0 – bản chính thức đầu tiên – đã ra mắt (14/12/2026).** [Xem có gì mới](#phiên-bản-10) · [Tải về](https://github.com/hieu3210/TBitKey/releases/latest)<br>
+> *TBitKey 1.0, the first stable release, is out.* [What's new](#version-10)
 
 <p align="center"><img src="docs/images/settings-typing-vi.png" width="620" alt="Cửa sổ Cài đặt TBitKey"></p>
 
@@ -24,6 +35,18 @@
 ## Tiếng Việt
 
 TBitKey là bộ gõ tiếng Việt **miễn phí, mã nguồn mở**, chạy trên thanh menu (macOS) hoặc khay hệ thống (Windows). Biểu tượng hiện **V** khi gõ tiếng Việt, **E** khi gõ tiếng Anh.
+
+### Phiên bản 1.0
+
+TBitKey 1.0 là bản chính thức đầu tiên, sau 9 bản thử nghiệm (1.0.0-rc.1 đến rc.9) được dùng và góp ý thực tế trên macOS và Windows. Bản 1.0 có:
+
+- **Nhận biết tiếng Anh dựa trên từ điển:** khoảng 40.000 từ tiếng Anh và 6.600 âm tiết tiếng Việt. Từ tiếng Anh thông dụng không còn bị thêm dấu. Lỡ gõ thêm phím để bỏ dấu (`dowwnload`, `Tassk`) vẫn ra đúng từ. Cả câu tiếng Anh cũng gõ đúng.
+- **Từ viết tắt có chữ Đ:** `BDDCL` → *BĐCL*, `GDDDT` → *GDĐT*.
+- **Gõ lặp phím không còn thừa chữ:** `Gooogle`, `Faceboook` → *Google*, *Facebook*.
+- **Mọi âm tiết tiếng Việt đang dùng đều gõ được:** đã kiểm tra tự động cả 6.600 âm tiết, mỗi âm tiết theo ba cách gõ.
+- **Ổn định:** cập nhật tự động không phải cấp lại quyền Trợ năng trên macOS; gõ nhanh không mất chữ trên trình duyệt, Spotlight, Excel, Terminal.
+
+Chi tiết từng bản: [ghi chú phát hành](docs/release-notes/) · [trang Releases](https://github.com/hieu3210/TBitKey/releases).
 
 ### Tính năng
 
@@ -116,6 +139,18 @@ Thêm ứng dụng vào danh sách *luôn gõ tiếng Anh*, gõ lặp phím dấ
 ## English
 
 TBitKey is a **free, open-source** Vietnamese keyboard that lives in the macOS menu bar or Windows tray. Its icon shows **V** for Vietnamese and **E** for English.
+
+### Version 1.0
+
+TBitKey 1.0 is the first stable release, after nine release candidates tested on macOS and Windows. It brings:
+
+- English detection based on a 40,000-word English dictionary and the 6,600 Vietnamese syllables in use, including whole English sentences.
+- A key pressed again to undo a mark no longer comes back at the end of the word (`dowwnload` → *download*).
+- Abbreviations keep Đ (`BDDCL` → *BĐCL*).
+- Every Vietnamese syllable in use can be typed; each is checked automatically in three typing styles.
+- Updates that keep the macOS Accessibility permission.
+
+See the [release notes](docs/release-notes/).
 
 **Features:** Telex, Simple Telex, VNI and VIQR with tones typed anywhere in a word; English words left as typed, using a 40,000-word English dictionary and the 6,600 Vietnamese syllables in use (`window`, `Download`, `there`, whole sentences like `This is a test`), while Vietnamese stays Vietnamese; reliable typing in browsers, Spotlight, Raycast, Excel and terminals; text expansion and emoji shortcodes (`:)` → 🙂); Unicode, TCVN3, VNI Windows, VIQR, VISCII and CP1258 with a clipboard converter; per-app Vietnamese/English memory; English mode for full-screen games on Windows; automatic, SHA-256-verified updates; no data collection.
 
